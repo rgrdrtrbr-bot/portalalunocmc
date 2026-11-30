@@ -139,9 +139,16 @@ async function rateLimit(req, bucket, limit, ttlSeconds) {
 }
 
 async function redisCommand(command) {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token || !url.startsWith('https://')) throw new Error('database_not_configured');
+  // Vercel Marketplace integrations may expose KV_REST_API_* instead of the
+  // UPSTASH_REDIS_REST_* names used by manual Upstash configuration.
+  const hasManualUpstashCredentials = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+  );
+  const url = hasManualUpstashCredentials ? process.env.UPSTASH_REDIS_REST_URL : process.env.KV_REST_API_URL;
+  const token = hasManualUpstashCredentials ? process.env.UPSTASH_REDIS_REST_TOKEN : process.env.KV_REST_API_TOKEN;
+  let endpoint;
+  try { endpoint = new URL(url); } catch { throw new Error('database_not_configured'); }
+  if (!token || endpoint.protocol !== 'https:') throw new Error('database_not_configured');
   const response = await fetch(url, {
     method: 'POST',
     headers: {

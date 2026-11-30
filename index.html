@@ -1161,7 +1161,11 @@
             const toast = document.createElement('div');
             toast.id = 'portal-toast';
             toast.className = 'fixed bottom-6 right-6 z-50 bg-cmcBlue text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-white/15 text-xs font-bold flex items-center space-x-2.5 animate-bounce';
-            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-base"></i><span>${message}</span>`;
+            const icon = document.createElement('i');
+            icon.className = 'fa-solid fa-circle-check text-emerald-400 text-base';
+            const label = document.createElement('span');
+            label.textContent = String(message ?? '');
+            toast.append(icon, label);
             document.body.appendChild(toast);
             setTimeout(() => toast.remove(), 3800);
         };

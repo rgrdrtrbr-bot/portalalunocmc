@@ -10,8 +10,9 @@ Git ou versões anteriores do site.
 Configure no projeto Vercel, como variáveis privadas do servidor, sem colocá-las
 no HTML ou em arquivos versionados:
 
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN` (o token recém-gerado)
+- `UPSTASH_REDIS_REST_URL` e `UPSTASH_REDIS_REST_TOKEN` (o token recém-gerado); ou
+  `KV_REST_API_URL` e `KV_REST_API_TOKEN`, nomes que a integração de Marketplace
+  da Vercel pode fornecer. O token somente leitura não serve para gravações.
 - `BOOK_OFFERS_ADMIN_PASSWORD` (senha forte, com pelo menos 16 caracteres)
 - `BOOK_OFFERS_SESSION_SECRET` (segredo aleatório com pelo menos 32 caracteres)
 
@@ -34,3 +35,20 @@ configurá-los. Não reutilize o token antigo.
 O endpoint não fornece uma interface de administração de avisos do mural; essa
 rotina preserva a possibilidade atual de publicar avisos e não expõe comandos
 Redis ao navegador.
+
+## Reforços adicionais
+
+- `vercel.json` aplica cabeçalhos contra MIME sniffing e clickjacking, limita
+  referências enviadas a outros sites e desativa permissões de câmera, microfone
+  e geolocalização, que este portal não utiliza.
+- O aviso visual de operação usa `textContent` para exibir mensagens, evitando
+  interpretá-las como HTML.
+- A troca do token comprometido e a configuração das quatro variáveis privadas
+  são ações operacionais no Upstash/Vercel. Este repositório não contém nem
+  deve receber esses segredos.
+- O firewall da Vercel oferece mitigação automática de DDoS. A proteção
+  personalizada por limite de requisições tem franquia incluída, mas pode gerar
+  cobrança após o volume incluído no plano; confira o painel de uso antes de
+  ativar regras WAF adicionais.
+- Estas alterações de código e cabeçalhos não alteram nem migram as chaves ou
+  os registros já armazenados no Redis.
