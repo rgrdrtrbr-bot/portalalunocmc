@@ -372,14 +372,20 @@
                         <button onclick="filterBooksByGrade('3º Ano EM')" data-grade="3º Ano EM" class="book-grade-btn px-3.5 py-2 rounded-xl font-bold text-xs bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all">3º Ano EM</button>
                     </div>
 
-                    <button onclick="openOfferModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-2 flex-shrink-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                    <button id="user-account-button" onclick="openUserAuthModal()" class="hidden bg-white hover:bg-blue-50 text-cmcBlue border border-blue-200 px-4 py-3 rounded-xl font-bold text-xs transition-all">Entrar / Criar conta</button>
+                    <span id="user-account-name" class="hidden sm:inline text-xs font-semibold text-slate-600"></span>
+                    <button id="user-logout-button" onclick="logoutPortalUser()" class="hidden bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-4 py-3 rounded-xl font-bold text-xs transition-all">Sair</button>
+                    <button id="my-offers-button" onclick="openMyOffersModal()" class="hidden bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-4 py-3 rounded-xl font-bold text-xs transition-all">Meus anúncios</button>
+                    <button onclick="startOfferFlow()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-2 flex-shrink-0">
                         <i class="fa-solid fa-hand-holding-heart text-sm"></i>
                         <span>Oferecer Livro (Venda / Troca / Doação)</span>
                     </button>
+                    </div>
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <span class="text-xs text-slate-500">A edição e a remoção de anúncios são restritas à administração.</span>
+                    <span class="text-xs text-slate-500">Com uma conta, você marca seu livro como vendido ou oculta seu próprio anúncio.</span>
                     <button onclick="openManageAllOffersModal()" class="bg-slate-100 hover:bg-slate-200 text-cmcBlue px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Gerenciar / Editar Anúncios Salvos</span>
@@ -839,6 +845,53 @@
             </form>
         </div>
     </div>
+    <!-- MODAL: CONTA DE USUÁRIO -->
+    <div id="user-auth-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
+            <button type="button" onclick="closeUserAuthModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold" aria-label="Fechar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Conta do Portal</span>
+            <h3 id="user-auth-heading" class="text-2xl font-extrabold text-slate-900 mt-3">Acesse sua conta</h3>
+            <p id="user-auth-description" class="text-sm text-slate-600 mt-2 mb-5">Entre para anunciar e acompanhar seus livros.</p>
+            <form id="user-auth-form" onsubmit="submitPortalUserAuth(event)" class="space-y-4">
+                <div id="user-fullname-field" class="hidden">
+                    <label for="user-fullname" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome completo</label>
+                    <input id="user-fullname" type="text" autocomplete="name" maxlength="100" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
+                </div>
+                <div>
+                    <label for="user-phone" class="block text-xs font-bold text-slate-700 uppercase mb-1">Telefone com DDD</label>
+                    <input id="user-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="Ex.: 41999998888" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
+                </div>
+                <div>
+                    <label for="user-password" class="block text-xs font-bold text-slate-700 uppercase mb-1">Senha</label>
+                    <input id="user-password" type="password" autocomplete="current-password" minlength="12" maxlength="128" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
+                    <p id="user-password-hint" class="hidden text-xs text-slate-500 mt-1">Use pelo menos 12 caracteres.</p>
+                </div>
+                <div id="user-auth-privacy" class="hidden space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <p>Seu nome e telefone serão exibidos nos anúncios que publicar para contato direto. O portal não pede seu endereço.</p>
+                    <label class="flex items-start gap-2 font-semibold"><input id="user-public-contact-consent" type="checkbox" class="mt-0.5"><span>Concordo com a exibição do meu nome e telefone nos anúncios que eu publicar.</span></label>
+                </div>
+                <div id="user-auth-status" class="hidden text-sm" role="status" aria-live="polite"></div>
+                <button id="user-auth-submit" type="submit" class="w-full bg-cmcBlue hover:bg-slate-800 text-white py-3.5 rounded-xl font-bold text-sm">Entrar</button>
+            </form>
+            <button id="user-auth-toggle" type="button" onclick="togglePortalUserAuthMode()" class="mt-4 text-sm font-bold text-cmcBlue underline">Ainda não tenho conta</button>
+        </div>
+    </div>
+
+    <!-- MODAL: MEUS ANÚNCIOS -->
+    <div id="my-offers-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
+            <button type="button" onclick="closeMyOffersModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold" aria-label="Fechar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Área do anunciante</span>
+            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-3 mb-2">Meus anúncios</h3>
+            <p class="text-xs text-slate-600 mb-5">Ao marcar como vendido, o anúncio deixa de aparecer para os demais. Excluir remove a exibição do portal.</p>
+            <div id="my-offers-list" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
     <!-- MODAL: OFERECER / EDITAR LIVRO USADO / NOVO -->
     <div id="offer-book-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
@@ -982,6 +1035,9 @@
     <script>
         const PORTAL_DATA_API = '/api/portal-data';
         window.portalAdminAuthenticated = false;
+        window.portalCurrentUser = null;
+        window.portalAccountsEnabled = false;
+        window.pendingOfferBookId = '';
 
         async function portalApi(path, options = {}) {
             const response = await fetch(`${PORTAL_DATA_API}${path}`, {
@@ -1002,7 +1058,10 @@
             ]);
             window.bookOffersData = Array.isArray(offersResult.items) ? offersResult.items : [];
             window.portalAdminAuthenticated = offersResult.isAdmin === true;
+            window.portalCurrentUser = offersResult.currentUser || null;
+            window.portalAccountsEnabled = offersResult.accountsEnabled === true;
             localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
+            window.updatePortalAccountUI();
             const muralItems = Array.isArray(muralResult.items) && muralResult.items.length
                 ? muralResult.items
                 : window.getDefaultMuralSeed();
@@ -1012,8 +1071,186 @@
             if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
                 window.updateBookAdminPanel();
             }
+            if (!document.getElementById('my-offers-modal').classList.contains('hidden')) {
+                window.refreshMyOffers();
+            }
             const badge = document.getElementById('db-status-badge');
             if (badge) badge.textContent = 'Banco sincronizado';
+        };
+
+        window.refreshPublicOffers = async function() {
+            try {
+                const result = await portalApi('?type=offers');
+                window.bookOffersData = Array.isArray(result.items) ? result.items : [];
+                window.portalCurrentUser = result.currentUser || null;
+                window.portalAdminAuthenticated = result.isAdmin === true;
+                window.portalAccountsEnabled = result.accountsEnabled === true;
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
+                window.updatePortalAccountUI();
+                window.renderBooksCatalog();
+                if (window.openOffersBookId && !document.getElementById('view-offers-modal').classList.contains('hidden')) {
+                    window.openViewOffersModal(window.openOffersBookId);
+                }
+                if (!document.getElementById('my-offers-modal').classList.contains('hidden')) await window.refreshMyOffers();
+            } catch (error) {
+                // Keep the last server-confirmed display during a brief network interruption.
+            }
+        };
+
+        window.updatePortalAccountUI = function() {
+            const user = window.portalCurrentUser;
+            document.getElementById('user-account-button')?.classList.toggle('hidden', !window.portalAccountsEnabled || Boolean(user));
+            document.getElementById('user-logout-button')?.classList.toggle('hidden', !window.portalAccountsEnabled || !user);
+            document.getElementById('my-offers-button')?.classList.toggle('hidden', !window.portalAccountsEnabled || !user);
+            const label = document.getElementById('user-account-name');
+            if (label) {
+                label.textContent = user ? `Olá, ${user.fullName}` : '';
+                label.classList.toggle('hidden', !user);
+            }
+        };
+
+        window.startOfferFlow = function() {
+            if (!window.portalAccountsEnabled) return window.openOfferModal();
+            if (!window.portalCurrentUser) {
+                window.pendingOfferBookId = '__any__';
+                window.openUserAuthModal();
+                return;
+            }
+            window.openOfferModal();
+        };
+
+        window.openUserAuthModal = function() {
+            document.getElementById('user-auth-modal').classList.remove('hidden');
+            window.setPortalUserAuthMode('login');
+        };
+
+        window.closeUserAuthModal = function() {
+            document.getElementById('user-auth-modal').classList.add('hidden');
+        };
+
+        window.setPortalUserAuthMode = function(mode) {
+            window.portalUserAuthMode = mode;
+            const registering = mode === 'register';
+            document.getElementById('user-fullname-field').classList.toggle('hidden', !registering);
+            document.getElementById('user-fullname').required = registering;
+            document.getElementById('user-auth-privacy').classList.toggle('hidden', !registering);
+            document.getElementById('user-password-hint').classList.toggle('hidden', !registering);
+            document.getElementById('user-password').setAttribute('autocomplete', registering ? 'new-password' : 'current-password');
+            document.getElementById('user-password').setAttribute('minlength', registering ? '12' : '1');
+            document.getElementById('user-auth-heading').textContent = registering ? 'Criar conta' : 'Acesse sua conta';
+            document.getElementById('user-auth-description').textContent = registering ? 'Informe apenas nome, telefone e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros.';
+            document.getElementById('user-auth-submit').textContent = registering ? 'Criar conta' : 'Entrar';
+            document.getElementById('user-auth-toggle').textContent = registering ? 'Já tenho uma conta' : 'Ainda não tenho conta';
+            document.getElementById('user-auth-status').classList.add('hidden');
+        };
+
+        window.togglePortalUserAuthMode = function() {
+            window.setPortalUserAuthMode(window.portalUserAuthMode === 'register' ? 'login' : 'register');
+        };
+
+        window.submitPortalUserAuth = async function(event) {
+            event.preventDefault();
+            const registering = window.portalUserAuthMode === 'register';
+            const status = document.getElementById('user-auth-status');
+            const submit = document.getElementById('user-auth-submit');
+            const phone = document.getElementById('user-phone').value;
+            const password = document.getElementById('user-password').value;
+            const body = registering
+                ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), phone, password, consent: document.getElementById('user-public-contact-consent').checked }
+                : { action: 'user-login', phone, password };
+            submit.disabled = true;
+            status.className = 'text-sm text-slate-600';
+            status.textContent = 'Aguarde…';
+            try {
+                const result = await portalApi('', { method: 'POST', body: JSON.stringify(body) });
+                window.portalCurrentUser = result.user;
+                document.getElementById('user-password').value = '';
+                window.closeUserAuthModal();
+                await window.refreshPortalData();
+                if (window.pendingOfferBookId === '__any__') {
+                    window.pendingOfferBookId = '';
+                    window.openOfferModal();
+                } else if (window.pendingOfferBookId) {
+                    const bookId = window.pendingOfferBookId;
+                    window.pendingOfferBookId = '';
+                    window.openOfferModalForBook(bookId);
+                }
+                window.showToast(registering ? 'Conta criada. Você já pode anunciar seus livros.' : 'Entrada realizada.');
+            } catch (error) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        };
+
+        window.logoutPortalUser = async function() {
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'user-logout' }) });
+                window.portalCurrentUser = null;
+                window.updatePortalAccountUI();
+                await window.refreshPublicOffers();
+                window.showToast('Você saiu da sua conta.');
+            } catch (error) {
+                window.showToast(error.message);
+            }
+        };
+
+        window.openMyOffersModal = async function() {
+            if (!window.portalCurrentUser) return window.openUserAuthModal();
+            document.getElementById('my-offers-modal').classList.remove('hidden');
+            await window.refreshMyOffers();
+        };
+
+        window.closeMyOffersModal = function() {
+            document.getElementById('my-offers-modal').classList.add('hidden');
+        };
+
+        window.refreshMyOffers = async function() {
+            const container = document.getElementById('my-offers-list');
+            if (!container || !window.portalCurrentUser) return;
+            try {
+                const result = await portalApi('?type=my-offers');
+                const items = Array.isArray(result.items) ? result.items : [];
+                if (!items.length) {
+                    container.innerHTML = '<p class="p-6 text-center text-sm text-slate-600 bg-slate-50 rounded-2xl">Você ainda não publicou anúncios.</p>';
+                    return;
+                }
+                container.innerHTML = items.map((offer) => {
+                    const book = OFFICIAL_BOOKS_2027.find((item) => item.id === offer.bookId);
+                    const title = book ? `${book.title} (${book.grades.join('/')})` : 'Livro do catálogo';
+                    const sold = offer.status === 'sold';
+                    return `<article class="p-4 rounded-2xl border ${sold ? 'border-slate-200 bg-slate-50' : 'border-emerald-200 bg-white'}">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div><span class="text-[11px] font-bold uppercase text-slate-500">${sold ? 'Vendido' : 'Disponível'} • ${escapeHtml(offer.offerType)}</span>
+                                <h4 class="font-bold text-slate-900 text-sm mt-1">${escapeHtml(title)}</h4>
+                                <p class="text-xs text-slate-600 mt-1">${escapeHtml(offer.price)} • ${escapeHtml(offer.condition)}</p></div>
+                            <div class="flex gap-2">
+                                ${sold ? '' : `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">Marcar vendido</button>`}
+                                <button type="button" data-hide-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold text-xs">Excluir anúncio</button>
+                            </div>
+                        </div>
+                    </article>`;
+                }).join('');
+                container.querySelectorAll('[data-sold-offer]').forEach((button) => button.addEventListener('click', () => window.changeOwnOffer(button.dataset.soldOffer, 'sold')));
+                container.querySelectorAll('[data-hide-offer]').forEach((button) => button.addEventListener('click', () => window.changeOwnOffer(button.dataset.hideOffer, 'deleted')));
+            } catch (error) {
+                container.innerHTML = `<p class="p-4 text-sm text-rose-700" role="alert">${escapeHtml(error.message)}</p>`;
+            }
+        };
+
+        window.changeOwnOffer = async function(id, status) {
+            const action = status === 'sold' ? 'offer-sold' : 'offer-delete-own';
+            const question = status === 'sold' ? 'Marcar este livro como vendido? Ele sairá da lista pública.' : 'Ocultar seu anúncio? Ele deixará de aparecer para todos.';
+            if (!window.confirm(question)) return;
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action, id }) });
+                await window.refreshPublicOffers();
+                await window.refreshMyOffers();
+                window.showToast(status === 'sold' ? 'Anúncio marcado como vendido.' : 'Anúncio removido da lista pública.');
+            } catch (error) {
+                window.showToast(error.message);
+            }
         };
 
         window.handleMuralSubmit = async function(event) {
@@ -1230,7 +1467,7 @@
         window.loadLocalData = function() {
             const muralItems = window.getSavedMuralItems();
             window.renderMuralData(muralItems);
-            window.bookOffersData = window.getSavedBookOffers();
+            window.bookOffersData = [];
             window.renderBooksCatalog();
         };
 
@@ -2088,7 +2325,8 @@
             const subjectFilter = document.getElementById('book-subject-filter')?.value || 'all';
             const onlyOffers = document.getElementById('filter-only-offers')?.checked || false;
 
-            const allOffers = window.bookOffersData || window.getSavedBookOffers();
+            const allOffers = window.bookOffersData || [];
+            const publicOffers = allOffers.filter(offer => offer.status !== 'sold' && offer.status !== 'deleted');
 
             const filteredBooks = OFFICIAL_BOOKS_2027.filter(book => {
                 const matchGrade = selectedBookGrade === 'all' || book.grades.includes(selectedBookGrade);
@@ -2100,14 +2338,14 @@
                     book.isbn.toLowerCase().includes(searchQuery) ||
                     book.publisher.toLowerCase().includes(searchQuery);
 
-                const bookOffers = allOffers.filter(o => o.bookId === book.id);
+                const bookOffers = publicOffers.filter(o => o.bookId === book.id);
                 const matchOffers = !onlyOffers || bookOffers.length > 0;
 
                 return matchGrade && matchSubject && matchSearch && matchOffers;
             });
 
             if (countLabel) {
-                countLabel.innerText = `Exibindo ${filteredBooks.length} obra(s) oficial(is) da lista 2027 • ${allOffers.length} oferta(s) ativa(s) de pais`;
+                countLabel.innerText = `Exibindo ${filteredBooks.length} obra(s) oficial(is) da lista 2027 • ${publicOffers.length} oferta(s) ativa(s) de pais`;
             }
 
             if (filteredBooks.length === 0) {
@@ -2122,7 +2360,7 @@
             }
 
             grid.innerHTML = filteredBooks.map(book => {
-                const offers = allOffers.filter(o => o.bookId === book.id);
+                const offers = publicOffers.filter(o => o.bookId === book.id);
                 const gradesBadges = book.grades.map(g => `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cmcBlue/10 text-cmcBlue">${g}</span>`).join(' ');
 
                 return `
@@ -2189,21 +2427,39 @@
         }
 
         function openOfferModal() {
+            if (window.portalAccountsEnabled && !window.portalCurrentUser) {
+                window.pendingOfferBookId = document.getElementById('offer-book-select')?.value || '';
+                window.openUserAuthModal();
+                return;
+            }
             populateOfferBookSelect();
             document.getElementById('offer-edit-id').value = '';
             document.getElementById('offer-book-form').reset();
             document.getElementById('offer-modal-heading').innerText = 'Ofertar Livro para Pais';
             document.getElementById('offer-submit-btn').innerText = 'Publicar Oferta no Portal';
+            document.getElementById('offer-parent-name').value = window.portalCurrentUser?.fullName || '';
+            document.getElementById('offer-parent-name').readOnly = Boolean(window.portalAccountsEnabled);
+            document.getElementById('offer-whatsapp').value = window.portalCurrentUser?.phone || '';
+            document.getElementById('offer-whatsapp').readOnly = Boolean(window.portalAccountsEnabled);
             toggleOfferPriceField();
             document.getElementById('offer-book-modal').classList.remove('hidden');
         }
 
         function openOfferModalForBook(bookId) {
+            if (window.portalAccountsEnabled && !window.portalCurrentUser) {
+                window.pendingOfferBookId = bookId;
+                window.openUserAuthModal();
+                return;
+            }
             populateOfferBookSelect();
             document.getElementById('offer-edit-id').value = '';
             document.getElementById('offer-book-form').reset();
             document.getElementById('offer-modal-heading').innerText = 'Ofertar Livro para Pais';
             document.getElementById('offer-submit-btn').innerText = 'Publicar Oferta no Portal';
+            document.getElementById('offer-parent-name').value = window.portalCurrentUser?.fullName || '';
+            document.getElementById('offer-parent-name').readOnly = Boolean(window.portalAccountsEnabled);
+            document.getElementById('offer-whatsapp').value = window.portalCurrentUser?.phone || '';
+            document.getElementById('offer-whatsapp').readOnly = Boolean(window.portalAccountsEnabled);
             document.getElementById('offer-book-select').value = bookId;
             toggleOfferPriceField();
             document.getElementById('offer-book-modal').classList.remove('hidden');
@@ -2331,12 +2587,6 @@
             if (authenticated) renderManageAllOffersList();
         };
 
-        function openOfferModalForBook(bookId) {
-            populateOfferBookSelect();
-            document.getElementById('offer-book-select').value = bookId;
-            document.getElementById('offer-book-modal').classList.remove('hidden');
-        }
-
         function closeOfferModal() {
             document.getElementById('offer-book-modal').classList.add('hidden');
         }
@@ -2354,6 +2604,7 @@
         function openViewOffersModal(bookId) {
             const book = OFFICIAL_BOOKS_2027.find(b => b.id === bookId);
             if (!book) return;
+            window.openOffersBookId = bookId;
 
             document.getElementById('view-offers-book-title').innerText = `${book.title} (${book.grades.join(', ')})`;
             document.getElementById('view-offers-book-isbn').innerText = `ISBN Oficial: ${book.isbn} • Editora: ${book.publisher}`;
@@ -2364,8 +2615,8 @@
                 openOfferModalForBook(bookId);
             };
 
-            const allOffers = window.bookOffersData || window.getSavedBookOffers();
-            const offers = allOffers.filter(o => o.bookId === bookId);
+            const allOffers = window.bookOffersData || [];
+            const offers = allOffers.filter(o => o.bookId === bookId && o.status !== 'sold' && o.status !== 'deleted');
             const listEl = document.getElementById('view-offers-list');
 
             if (offers.length === 0) {
@@ -2417,6 +2668,9 @@
                 const badge = document.getElementById('db-status-badge');
                 if (badge) badge.textContent = 'Banco indisponível';
             });
+            window.setInterval(() => {
+                if (document.visibilityState === 'visible') window.refreshPublicOffers();
+            }, 15000);
         });
     </script>
 </body>

@@ -2,8 +2,15 @@ const crypto = require('node:crypto');
 
 const OFFERS_KEY = 'cmc_portal_2027_book_offers';
 const MURAL_KEY = 'cmc_portal_2027_mural_items';
+const USERS_KEY = 'cmc_portal_2027_users';
 const SESSION_COOKIE = '__Host-cmc-book-admin';
+const USER_SESSION_COOKIE = '__Host-cmc-book-user';
 const MAX_REQUEST_BYTES = 20_000;
+const USER_ACCOUNTS_ENABLED = process.env.BOOK_OFFERS_USER_ACCOUNTS_ENABLED === 'true';
+
+function writesAllowed() {
+  return process.env.VERCEL_ENV === 'production' || process.env.BOOK_OFFERS_NONPRODUCTION_WRITES === 'true';
+}
 
 const APPEND_JSON_ITEM = `
 local raw = redis.call('GET', KEYS[1])
@@ -23,7 +30,40 @@ for i, item in ipairs(items) do
     replacement.id = item.id
     replacement.createdAt = item.createdAt
     replacement.updatedAt = ARGV[3]
+    replacement.ownerUserId = item.ownerUserId
+    replacement.status = item.status
+    replacement.soldAt = item.soldAt
     items[i] = replacement
+    redis.call('SET', KEYS[1], cjson.encode(items))
+    return 1
+  end
+end
+return 0
+`;
+
+const REGISTER_USER = `
+local raw = redis.call('GET', KEYS[1])
+local users = raw and cjson.decode(raw) or {}
+for _, user in ipairs(users) do
+  if user.phone == ARGV[1] then return 0 end
+end
+table.insert(users, cjson.decode(ARGV[2]))
+redis.call('SET', KEYS[1], cjson.encode(users))
+return 1
+`;
+
+const CHANGE_OWN_OFFER_STATUS = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local items = cjson.decode(raw)
+for i, item in ipairs(items) do
+  if tostring(item.id) == ARGV[1] and tostring(item.ownerUserId or '') == ARGV[2] then
+    if item.status == 'deleted' then return 0 end
+    if ARGV[3] == 'sold' and item.status == 'sold' then return 2 end
+    item.status = ARGV[3]
+    item.updatedAt = ARGV[4]
+    if ARGV[3] == 'sold' then item.soldAt = ARGV[4] end
+    items[i] = item
     redis.call('SET', KEYS[1], cjson.encode(items))
     return 1
   end
@@ -105,6 +145,12 @@ function sessionSignature(expiresAt) {
   return crypto.createHmac('sha256', secret).update(`admin:${expiresAt}`).digest('base64url');
 }
 
+function userSessionSignature(userId, expiresAt) {
+  const secret = process.env.BOOK_OFFERS_SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error('session_not_configured');
+  return crypto.createHmac('sha256', secret).update(`user:${userId}:${expiresAt}`).digest('base64url');
+}
+
 function isAdmin(req) {
   try {
     const value = parseCookies(req)[SESSION_COOKIE];
@@ -123,6 +169,53 @@ function isAdmin(req) {
 function createAdminCookie() {
   const expiresAt = Date.now() + 8 * 60 * 60 * 1000;
   return `${SESSION_COOKIE}=${expiresAt}.${sessionSignature(expiresAt)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`;
+}
+
+function currentUserId(req) {
+  try {
+    const value = parseCookies(req)[USER_SESSION_COOKIE];
+    if (!value) return null;
+    const [userId, expiryText, providedSignature] = value.split('.');
+    const expiresAt = Number(expiryText);
+    if (!userId || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || !providedSignature) return null;
+    const expected = Buffer.from(userSessionSignature(userId, expiresAt));
+    const actual = Buffer.from(providedSignature);
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual) ? userId : null;
+  } catch {
+    return null;
+  }
+}
+
+function createUserCookie(userId) {
+  const expiresAt = Date.now() + 8 * 60 * 60 * 1000;
+  return `${USER_SESSION_COOKIE}=${userId}.${expiresAt}.${userSessionSignature(userId, expiresAt)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`;
+}
+
+function normalizePhone(value) {
+  const phone = cleanText(value, 30).replace(/\D/g, '');
+  return phone.length >= 10 && phone.length <= 15 ? phone : '';
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
+}
+
+function verifyPassword(password, salt, storedHash) {
+  try {
+    const expected = Buffer.from(storedHash, 'hex');
+    const actual = crypto.scryptSync(password, salt, 64);
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}
+
+async function findCurrentUser(req) {
+  const id = currentUserId(req);
+  if (!id) return null;
+  const users = await readList(USERS_KEY);
+  const user = users.find((item) => item.id === id);
+  return user ? { id: user.id, fullName: user.fullName, phone: user.phone, role: 'basic' } : null;
 }
 
 function clientAddress(req) {
@@ -226,19 +319,78 @@ async function handleAdminLogin(req, res, body) {
 
 async function handleCreate(req, res, body) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!writesAllowed()) return send(res, 503, { error: 'Publicações estão desativadas neste ambiente de prévia.' });
+  const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
+  if (USER_ACCOUNTS_ENABLED && !user) return send(res, 401, { error: 'Entre ou crie uma conta para publicar um anúncio.' });
   if (!(await rateLimit(req, 'create-offer', 8, 60 * 60))) {
     return send(res, 429, { error: 'Limite de anúncios atingido. Tente novamente mais tarde.' });
   }
-  const offer = makeOffer(body || {});
+  const offer = makeOffer(user ? { ...(body || {}), parentName: user.fullName, whatsapp: user.phone } : (body || {}));
   if (!offer) return send(res, 400, { error: 'Confira os campos do anúncio e tente novamente.' });
   const now = new Date().toISOString();
-  const stored = { id: crypto.randomUUID(), ...offer, createdAt: now, updatedAt: now };
+  const stored = {
+    id: crypto.randomUUID(),
+    ...offer,
+    ...(user ? { parentName: user.fullName, whatsapp: user.phone, ownerUserId: user.id } : {}),
+    status: 'active',
+    createdAt: now,
+    updatedAt: now
+  };
   await redisCommand(['EVAL', APPEND_JSON_ITEM, '1', OFFERS_KEY, JSON.stringify(stored)]);
-  return send(res, 201, { ok: true, offer: stored });
+  const { ownerUserId, ...publicOffer } = stored;
+  return send(res, 201, { ok: true, offer: publicOffer });
+}
+
+async function handleUserRegister(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'Cadastros estão desativados neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O cadastro de usuários ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-register', 5, 60 * 60))) return send(res, 429, { error: 'Muitas tentativas de cadastro. Tente novamente mais tarde.' });
+  const fullName = cleanText(body?.fullName, 100);
+  const phone = normalizePhone(body?.phone);
+  const password = typeof body?.password === 'string' ? body.password : '';
+  if (fullName.length < 3 || !phone || password.length < 12 || password.length > 128 || body?.consent !== true) {
+    return send(res, 400, { error: 'Confira nome, telefone, senha de pelo menos 12 caracteres e aceite o aviso de contato público.' });
+  }
+  const { salt, hash } = hashPassword(password);
+  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, consentAt: new Date().toISOString(), createdAt: new Date().toISOString() };
+  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
+  if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  res.setHeader('Set-Cookie', createUserCookie(user.id));
+  return send(res, 201, { ok: true, user: { id: user.id, fullName, phone } });
+}
+
+async function handleUserLogin(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'A autenticação está desativada neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-login', 10, 15 * 60))) return send(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' });
+  const phone = normalizePhone(body?.phone);
+  const password = typeof body?.password === 'string' ? body.password : '';
+  const users = await readList(USERS_KEY);
+  const user = users.find((item) => item.phone === phone);
+  if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
+  res.setHeader('Set-Cookie', createUserCookie(user.id));
+  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone } });
+}
+
+async function handleOwnOfferStatus(req, res, body, status) {
+  if (!writesAllowed()) return send(res, 503, { error: 'O gerenciamento está desativado neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O gerenciamento de anúncios por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  const user = await findCurrentUser(req);
+  if (!user) return send(res, 401, { error: 'Entre na sua conta para gerenciar seus anúncios.' });
+  const id = cleanText(body?.id, 100);
+  if (!id) return send(res, 400, { error: 'Identificador do anúncio inválido.' });
+  const updatedAt = new Date().toISOString();
+  const result = Number(await redisCommand(['EVAL', CHANGE_OWN_OFFER_STATUS, '1', OFFERS_KEY, id, user.id, status, updatedAt]));
+  if (result !== 1) return send(res, result === 2 ? 409 : 404, { error: result === 2 ? 'Este anúncio já foi marcado como vendido.' : 'Anúncio não encontrado ou não pertence à sua conta.' });
+  return send(res, 200, { ok: true, status });
 }
 
 async function handleMuralCreate(req, res, body) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!writesAllowed()) return send(res, 503, { error: 'Publicações estão desativadas neste ambiente de prévia.' });
   if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário para publicar no mural.' });
   if (!(await rateLimit(req, 'create-mural', 8, 60 * 60))) {
     return send(res, 429, { error: 'Limite de publicações atingido. Tente novamente mais tarde.' });
@@ -254,7 +406,28 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const type = queryValue(req, 'type');
-      if (type === 'offers') return send(res, 200, { items: await readList(OFFERS_KEY), isAdmin: isAdmin(req) });
+      if (type === 'offers') {
+        const admin = isAdmin(req);
+        const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
+        const allOffers = await readList(OFFERS_KEY);
+        const visibleOffers = allOffers.filter((offer) => offer.status !== 'sold' && offer.status !== 'deleted');
+        const items = admin ? allOffers : visibleOffers;
+        return send(res, 200, {
+          items: items.map(({ ownerUserId, ...offer }) => offer),
+          isAdmin: admin,
+          currentUser: user,
+          accountsEnabled: USER_ACCOUNTS_ENABLED
+        });
+      }
+      if (type === 'my-offers') {
+        if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O gerenciamento de anúncios por conta ainda está desativado.' });
+        const user = await findCurrentUser(req);
+        if (!user) return send(res, 401, { error: 'Entre na sua conta para consultar seus anúncios.' });
+        const items = (await readList(OFFERS_KEY))
+          .filter((offer) => offer.ownerUserId === user.id && offer.status !== 'deleted')
+          .map(({ ownerUserId, ...offer }) => offer);
+        return send(res, 200, { items });
+      }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
       return send(res, 400, { error: 'Tipo de consulta inválido.' });
     }
@@ -268,11 +441,21 @@ module.exports = async function handler(req, res) {
       res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
       return send(res, 200, { ok: true });
     }
+    if (req.method === 'POST' && body.action === 'user-register') return await handleUserRegister(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-login') return await handleUserLogin(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-logout') {
+      if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+      res.setHeader('Set-Cookie', `${USER_SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === 'POST' && body.action === 'offer-sold') return await handleOwnOfferStatus(req, res, body, 'sold');
+    if (req.method === 'POST' && body.action === 'offer-delete-own') return await handleOwnOfferStatus(req, res, body, 'deleted');
     if (req.method === 'POST' && body.type === 'offer') return await handleCreate(req, res, body.offer);
     if (req.method === 'POST' && body.type === 'mural') return await handleMuralCreate(req, res, body.item);
 
     if (req.method === 'PUT') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+      if (!writesAllowed()) return send(res, 503, { error: 'Alterações estão desativadas neste ambiente de prévia.' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
       const id = cleanText(queryValue(req, 'id'), 100);
       const offer = makeOffer(body.offer || {});
@@ -284,6 +467,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'DELETE') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+      if (!writesAllowed()) return send(res, 503, { error: 'Exclusões estão desativadas neste ambiente de prévia.' });
       if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
       const id = cleanText(queryValue(req, 'id'), 100);
       if (!id) return send(res, 400, { error: 'Identificador do anúncio inválido.' });

@@ -15,6 +15,8 @@ no HTML ou em arquivos versionados:
   da Vercel pode fornecer. O token somente leitura não serve para gravações.
 - `BOOK_OFFERS_ADMIN_PASSWORD` (senha forte, com pelo menos 16 caracteres)
 - `BOOK_OFFERS_SESSION_SECRET` (segredo aleatório com pelo menos 32 caracteres)
+- `BOOK_OFFERS_USER_ACCOUNTS_ENABLED` (começa como `false`; habilitar só depois
+  da revisão do fluxo de contas)
 
 Selecione os ambientes necessários no Vercel e gere uma nova implantação após
 configurá-los. Não reutilize o token antigo.
@@ -30,6 +32,22 @@ configurá-los. Não reutilize o token antigo.
 - Operações de alteração nos arrays JSON são executadas com scripts Lua no Redis,
   evitando a sequência de leitura e gravação concorrente que podia perder ofertas.
 - O formato e as chaves existentes dos anúncios e do mural são preservados.
+- Pré-visualizações Vercel são somente leitura por padrão. Escritas fora de
+  produção exigem `BOOK_OFFERS_NONPRODUCTION_WRITES=true` e devem usar banco de
+  teste isolado.
+- Quando contas são habilitadas, novos cadastros usam uma chave Redis separada
+  (`cmc_portal_2027_users`), senha derivada com scrypt e cookie `HttpOnly`,
+  `Secure` e `SameSite=Strict`. O cadastro não pede endereço nem e-mail.
+- Novos anúncios recebem o ID do autor no servidor. O usuário só pode marcar
+  como vendido ou ocultar os próprios anúncios; as operações são atômicas no
+  Redis. Ocultar usa exclusão lógica, preservando o registro para recuperação.
+- Anúncios anteriores não têm autor associado e continuam sob administração;
+  não são atribuídos a usuários por tentativa ou por nome/telefone.
+- A lista pública atualiza as ofertas a cada 15 segundos enquanto a página está
+  visível. Uma atualização realmente instantânea exigiria um canal push em
+  tempo real; esse MVP evita adicionar infraestrutura ou custo.
+- O administrador continua entrando pelo painel administrativo existente. O
+  primeiro usuário com conta básica não recebe privilégios administrativos.
 - A interface só confirma uma publicação depois que o servidor confirma a gravação.
 
 O endpoint não fornece uma interface de administração de avisos do mural; essa
