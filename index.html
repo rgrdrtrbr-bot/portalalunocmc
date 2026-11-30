@@ -1651,7 +1651,8 @@
                 wa: '554135924233',
                 filterKey: '6º Ano',
                 desc: 'Ano de ingresso e adaptação à rotina cívico-militar. Foco no acolhimento dos "pais de primeira viagem", organização dos cadernos, flauta doce Yamaha para Arte e aquisição da Gramática Volume Único (que será usada até o 9º ano).',
-                highlights: ['Adaptação e Semana Zero', 'Fardamento inicial na APM', 'Gramática Vol. Único (vale por 4 anos)', 'Inglês definido após nivelamento']
+                highlights: ['Adaptação e Semana Zero', 'Fardamento inicial na APM', 'Gramática Vol. Único (vale por 4 anos)', 'Inglês definido após nivelamento'],
+                bookNotes: ['Língua Inglesa: o livro será definido após o nivelamento, nas duas primeiras semanas de aula. O CMC recomenda exemplar novo para acesso à plataforma digital.']
             },
             '7ano': {
                 title: '7º Ano do Ensino Fundamental',
@@ -1660,7 +1661,8 @@
                 wa: '554135924233',
                 filterKey: '7º Ano',
                 desc: 'Consolidação dos hábitos de estudo e autonomia. O aluno reaproveita a Gramática Volume Único e o Dicionário do 6º ano, renovando os livros específicos da série.',
-                highlights: ['Reaproveitamento da Gramática Vol. Único', 'Caderno de Música e Flauta Doce em Arte', 'Acompanhamento QDT semanal', 'Suporte de estudos Portal Lumina']
+                highlights: ['Reaproveitamento da Gramática Vol. Único', 'Caderno de Música e Flauta Doce em Arte', 'Acompanhamento QDT semanal', 'Suporte de estudos Portal Lumina'],
+                bookNotes: ['Língua Inglesa: o livro será definido após o nivelamento, nas duas primeiras semanas de aula. O CMC recomenda exemplar novo para acesso à plataforma digital.']
             },
             '8ano': {
                 title: '8º Ano do Ensino Fundamental',
@@ -1669,7 +1671,8 @@
                 wa: '554135924232',
                 filterKey: '8º Ano',
                 desc: 'Mudança para a 2ª Companhia! Aprofundamento em Ciências, Matemática e Produção Textual, mantendo o uso da Gramática Volume Único.',
-                highlights: ['Integração à 2ª Companhia', 'Reaproveitamento da Gramática Vol. Único', 'Projetos culturais e esportivos APM', 'Simulados preparatórios Lumina']
+                highlights: ['Integração à 2ª Companhia', 'Reaproveitamento da Gramática Vol. Único', 'Projetos culturais e esportivos APM', 'Simulados preparatórios Lumina'],
+                bookNotes: ['Língua Inglesa: o livro será definido após o nivelamento, nas duas primeiras semanas de aula. O CMC recomenda exemplar novo para acesso à plataforma digital.']
             },
             '9ano': {
                 title: '9º Ano do Ensino Fundamental',
@@ -1678,7 +1681,8 @@
                 wa: '554135924232',
                 filterKey: '9º Ano',
                 desc: 'Fechamento do ciclo Fundamental e preparação para o ritmo do Ensino Médio. Último ano de uso da Gramática Volume Único (William Cereja).',
-                highlights: ['Preparação para o Ensino Médio', 'Último ano da Gramática Vol. Único EF', 'Orientação vocacional e técnica de estudos', 'Atendimento direto 2ª Companhia']
+                highlights: ['Preparação para o Ensino Médio', 'Último ano da Gramática Vol. Único EF', 'Orientação vocacional e técnica de estudos', 'Atendimento direto 2ª Companhia'],
+                bookNotes: ['Língua Inglesa: o livro será definido após o nivelamento, nas duas primeiras semanas de aula. O CMC recomenda exemplar novo para acesso à plataforma digital.']
             },
             '1em': {
                 title: '1º Ano do Ensino Médio',
@@ -1731,9 +1735,13 @@
                         <h3 class="text-2xl font-extrabold text-slate-900 mt-2">${data.title}</h3>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <a href="#livros-2027" onclick="filterBooksByGrade('${data.filterKey}')" class="bg-cmcBlue hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
+                        <button type="button" id="grade-books-toggle-${gradeId}" aria-expanded="false" aria-controls="grade-books-list-${gradeId}" onclick="toggleGradeBookList('${gradeId}')" class="bg-cmcBlue hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
                             <i class="fa-solid fa-book"></i>
-                            <span>Ver Livros ${data.filterKey}</span>
+                            <span>Ver livros da série</span>
+                        </button>
+                        <a href="#livros-2027" onclick="filterBooksByGrade('${data.filterKey}')" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
+                            <i class="fa-solid fa-store"></i>
+                            <span>Ver no balcão</span>
                         </a>
                         <a href="https://wa.me/${data.wa}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
                             <i class="fa-brands fa-whatsapp text-sm"></i>
@@ -1750,8 +1758,55 @@
                         </div>
                     `).join('')}
                 </div>
+                <div id="grade-books-list-${gradeId}" class="hidden mt-8 border-t border-slate-200 pt-6" aria-live="polite">
+                    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+                        <div>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-cmcBlue">Relação oficial 2027</span>
+                            <h4 class="text-lg font-extrabold text-slate-900">Livros do ${escapeHtml(data.filterKey)}</h4>
+                        </div>
+                        <span class="text-xs text-slate-500">${OFFICIAL_BOOKS_2027.filter(book => book.grades.includes(data.filterKey)).length} títulos no catálogo</span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${OFFICIAL_BOOKS_2027.filter(book => book.grades.includes(data.filterKey)).map(book => {
+                            const authors = book.authorsByGrade?.[data.filterKey] || book.authors;
+                            return `
+                                <article class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wide text-cmcRed">${escapeHtml(book.subject)}</span>
+                                    <h5 class="mt-1 text-sm font-extrabold leading-snug text-slate-900">${escapeHtml(book.title)}</h5>
+                                    <p class="mt-1 text-xs text-slate-600">${escapeHtml(authors)}</p>
+                                    <dl class="mt-3 space-y-1 text-[11px] text-slate-600">
+                                        <div><dt class="inline font-bold">Edição:</dt> <dd class="inline">${escapeHtml(book.edition)}</dd></div>
+                                        <div><dt class="inline font-bold">Editora:</dt> <dd class="inline">${escapeHtml(book.publisher)}</dd></div>
+                                        <div><dt class="inline font-bold">ISBN:</dt> <dd class="inline font-mono">${escapeHtml(book.isbn)}</dd></div>
+                                    </dl>
+                                    ${book.obs ? `<p class="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">${escapeHtml(book.obs)}</p>` : ''}
+                                </article>
+                            `;
+                        }).join('')}
+                    </div>
+                    ${data.bookNotes?.length ? `
+                        <div class="mt-4 space-y-2">
+                            ${data.bookNotes.map(note => `<p class="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs leading-relaxed text-blue-900"><strong>Observação do CMC:</strong> ${escapeHtml(note)}</p>`).join('')}
+                        </div>
+                    ` : ''}
+                    <a href="#livros-2027" onclick="filterBooksByGrade('${data.filterKey}')" class="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        Ver ofertas e anúncios deste ano no balcão
+                    </a>
+                </div>
             `;
         }
+
+        window.toggleGradeBookList = function(gradeId) {
+            const panel = document.getElementById(`grade-books-list-${gradeId}`);
+            const button = document.getElementById(`grade-books-toggle-${gradeId}`);
+            if (!panel || !button) return;
+            const isOpening = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !isOpening);
+            button.setAttribute('aria-expanded', String(isOpening));
+            const label = button.querySelector('span');
+            if (label) label.textContent = isOpening ? 'Ocultar livros da série' : 'Ver livros da série';
+        };
 
         // =========================================================================
         // BANCO DE DADOS OFICIAL DE LIVROS DIDÁTICOS CMC 2027 (COM CAPAS REAIS VIA ISBN + FALLBACK)
@@ -1774,11 +1829,26 @@
                 obs: ''
             },
             {
+                id: 'dicionario-portugues-6-7',
+                grades: ['6º Ano', '7º Ano'],
+                subject: 'Língua Portuguesa',
+                title: 'Dicionário da Língua Portuguesa',
+                authors: 'Qualquer autor',
+                edition: 'Não especificada na relação do CMC',
+                publisher: 'Não especificada na relação do CMC',
+                isbn: 'Não especificado na relação do CMC',
+                primaryIsbn: '',
+                coverColor: 'from-slate-600 to-slate-900',
+                coverTag: 'DICIONÁRIO',
+                reuseNote: 'Indicado nas listas do 6º e 7º anos',
+                obs: 'A relação do CMC aceita qualquer autor e não define edição, editora ou ISBN.'
+            },
+            {
                 id: 'portugues-360-em',
                 grades: ['1º Ano EM', '2º Ano EM', '3º Ano EM'],
                 subject: 'Língua Portuguesa',
                 title: 'Coleção 360° Língua Portuguesa: Novas Palavras (Vol. Único)',
-                authors: 'Emília Amaral, Mauro Ferreira, Ricardo S. Leite e Severino Antônio',
+                authors: 'Emília Amaral, Mauro Ferreira, Ricardo Silva Leite e Severino Antônio',
                 edition: '2017 / 3ª Edição',
                 publisher: 'FTD',
                 isbn: '978-85-96-00890-7',
@@ -1912,7 +1982,7 @@
                 id: 'literatura-cereja-2-3em',
                 grades: ['2º Ano EM', '3º Ano EM'],
                 subject: 'Literatura',
-                title: 'Literatura Brasileira em Diálogo com Outras Literaturas',
+                title: 'Literatura Brasileira em Diálogo com Outras Literaturas e Outras Linguagens',
                 authors: 'William Roberto Cereja e Carolina Dias Vianna',
                 edition: '2021 / 6ª Edição',
                 publisher: 'Atual / Plurall',
@@ -1943,7 +2013,11 @@
                 grades: ['1º Ano EM', '2º Ano EM'],
                 subject: 'Matemática',
                 title: 'Coleção Conecte Live: Matemática (Volume Único)',
-                authors: 'Gelson Iezzi, Osvaldo Dolce, David Degenszajn e outros',
+                authors: 'Gelson Iezzi, Osvaldo Dolce, David Degenszajn, Roberto Perigo e Nilze Almeida',
+                authorsByGrade: {
+                    '1º Ano EM': 'Gelson Iezzi, Osvaldo Dolce, David Degenszajn, Roberto Perigo e Nilze Almeida',
+                    '2º Ano EM': 'Gelson Iezzi, Osvaldo Dolce, David Degenszajn, Roberto Perigo, Marcio Tamari e Nilze Almeida'
+                },
                 edition: '2020 / 1ª Edição',
                 publisher: 'Saraiva / Plurall',
                 isbn: '978-85-47-23724-0',
