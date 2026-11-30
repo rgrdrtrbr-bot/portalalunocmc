@@ -970,6 +970,96 @@
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // Configuração do Banco Global Upstash Redis (cmc-livros-db) na Vercel
+        const UPSTASH_CONFIG = {
+            url: "https://probable-prawn-229868.upstash.io",
+            token: "gQAAAAAAA4HsAAIgcDJiOTczYTdkNDZiMTU0YWNhODVmZjY5ZjlmYjI1ZGYxMA",
+            offersKey: "cmc_portal_2027_book_offers",
+            muralKey: "cmc_portal_2027_mural_items"
+        };
+
+        // Helper para executar comandos REST no Upstash Redis de forma segura
+        async function upstashCommand(commandArray) {
+            try {
+                const response = await fetch(UPSTASH_CONFIG.url, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${UPSTASH_CONFIG.token}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(commandArray)
+                });
+                if (!response.ok) {
+                    throw new Error(`Upstash HTTP ${response.status}`);
+                }
+                const data = await response.json();
+                return data.result;
+            } catch (err) {
+                console.warn("Falha na comunicação com Upstash Redis:", err);
+                return null;
+            }
+        }
+
+        async function loadGlobalOffersFromUpstash() {
+            const rawResult = await upstashCommand(["GET", UPSTASH_CONFIG.offersKey]);
+            if (rawResult) {
+                try {
+                    const parsed = typeof rawResult === "string" ? JSON.parse(rawResult) : rawResult;
+                    if (Array.isArray(parsed)) {
+                        window.bookOffersData = parsed;
+                        localStorage.setItem('cmc_book_offers_2027', JSON.stringify(parsed));
+                        if (typeof window.renderBooksCatalog === "function") {
+                            window.renderBooksCatalog();
+                        }
+                        const badge = document.getElementById('db-status-badge');
+                        if (badge) badge.innerText = 'Upstash Global Ativo';
+                        return true;
+                    }
+                } catch (e) {
+                    console.warn("Erro ao interpretar ofertas do Upstash:", e);
+                }
+            }
+            return false;
+        }
+
+        async function saveGlobalOffersToUpstash(offersArray) {
+            return await upstashCommand(["SET", UPSTASH_CONFIG.offersKey, JSON.stringify(offersArray)]);
+        }
+
+        async function loadGlobalMuralFromUpstash() {
+            const rawResult = await upstashCommand(["GET", UPSTASH_CONFIG.muralKey]);
+            if (rawResult) {
+                try {
+                    const parsed = typeof rawResult === "string" ? JSON.parse(rawResult) : rawResult;
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        localStorage.setItem('cmc_mural_items_2027', JSON.stringify(parsed));
+                        window.renderMuralData(parsed);
+                        return true;
+                    }
+                } catch (e) {
+                    console.warn("Erro ao interpretar mural do Upstash:", e);
+                }
+            }
+            return false;
+        }
+
+        async function saveGlobalMuralToUpstash(muralArray) {
+            return await upstashCommand(["SET", UPSTASH_CONFIG.muralKey, JSON.stringify(muralArray)]);
+        }
+
+        window.syncGlobalDatabase = async function() {
+            const offersOk = await loadGlobalOffersFromUpstash();
+            const muralOk = await loadGlobalMuralFromUpstash();
+            if (!offersOk && !muralOk) {
+                window.loadLocalData();
+            } else if (!offersOk) {
+                window.bookOffersData = window.getSavedBookOffers();
+                if (typeof window.renderBooksCatalog === "function") {
+                    window.renderBooksCatalog();
+                }
+            }
+        };
+
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'cmc-apm-lumina-portal';
         let db = null;
         let auth = null;
@@ -1004,11 +1094,11 @@
                     window.loadLocalData();
                 });
             } else {
-                window.loadLocalData();
+                window.syncGlobalDatabase();
             }
         } catch (e) {
             console.warn("Modo persistente local ativado:", e);
-            window.loadLocalData();
+            window.syncGlobalDatabase();
         }
 
         function initFirestoreListeners() {
@@ -1025,7 +1115,7 @@
                     window.renderMuralData(items);
                 }
             }, () => {
-                window.loadLocalData();
+                window.syncGlobalDatabase();
             });
 
             const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
@@ -1038,7 +1128,7 @@
                     window.renderBooksCatalog();
                 }
             }, () => {
-                window.loadLocalData();
+                window.syncGlobalDatabase();
             });
         }
 
@@ -1058,11 +1148,12 @@
 
             const newItem = { id: 'mural-' + Date.now(), category, title, meta, desc };
 
-            // Sempre salva localmente para garantir persistência imediata mesmo sem servidor
+            // Salva localmente e sincroniza globalmente no Upstash Redis
             const currentMural = window.getSavedMuralItems();
             currentMural.unshift(newItem);
             localStorage.setItem('cmc_mural_items_2027', JSON.stringify(currentMural));
             window.renderMuralData(currentMural);
+            await saveGlobalMuralToUpstash(currentMural);
 
             if (cloudReady && db && auth && auth.currentUser) {
                 try {
@@ -1101,6 +1192,7 @@
                 }
                 localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
                 window.bookOffersData = currentOffers;
+                await saveGlobalOffersToUpstash(currentOffers);
                 window.renderBooksCatalog();
                 if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
                     window.renderManageAllOffersList();
@@ -1113,13 +1205,14 @@
                         console.error("Erro ao atualizar oferta na nuvem:", e);
                     }
                 }
-                window.showToast('Cadastro do livro atualizado com sucesso!');
+                window.showToast('Cadastro do livro atualizado globalmente!');
             } else {
                 // CRIAR NOVO CADASTRO
                 const localOffer = { id: 'offer-' + Date.now(), ...offerPayload };
                 currentOffers.unshift(localOffer);
                 localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
                 window.bookOffersData = currentOffers;
+                await saveGlobalOffersToUpstash(currentOffers);
                 window.renderBooksCatalog();
 
                 if (cloudReady && db && auth && auth.currentUser) {
@@ -1130,7 +1223,7 @@
                         console.error("Erro ao sincronizar oferta com a nuvem:", e);
                     }
                 }
-                window.showToast('Oferta salva com sucesso no banco de dados!');
+                window.showToast('Oferta salva globalmente no banco de dados!');
             }
 
             window.closeOfferModal();
@@ -1143,6 +1236,7 @@
             const updated = window.getSavedBookOffers().filter(o => o.id !== offerId);
             localStorage.setItem('cmc_book_offers_2027', JSON.stringify(updated));
             window.bookOffersData = updated;
+            await saveGlobalOffersToUpstash(updated);
             window.renderBooksCatalog();
 
             if (!document.getElementById('view-offers-modal').classList.contains('hidden') && bookId) {
@@ -1160,7 +1254,7 @@
                 }
             }
             window.closeConfirmDeleteModal();
-            window.showToast('Cadastro excluído com sucesso.');
+            window.showToast('Cadastro excluído globalmente.');
         };
     </script>
 
