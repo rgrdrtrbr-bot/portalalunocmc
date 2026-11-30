@@ -153,7 +153,7 @@
                     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-200/90 space-y-6">
                         <div class="flex items-center justify-between border-b border-slate-100 pb-4">
                             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue">Marcas da Nossa Comunidade</span>
-                            <span class="text-xs font-bold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">Ano Letivo 2027</span>
+                            <span id="db-status-badge" class="text-xs font-bold bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">Armazenamento Ativo</span>
                         </div>
 
                         <!-- Logos Originais em Destaque -->
@@ -375,6 +375,14 @@
                     <button onclick="openOfferModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold text-xs shadow-md transition-all flex items-center justify-center space-x-2 flex-shrink-0">
                         <i class="fa-solid fa-hand-holding-heart text-sm"></i>
                         <span>Oferecer Livro (Venda / Troca / Doação)</span>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <span class="text-xs text-slate-500">Já cadastrou um livro e quer alterar valor, observação ou remover?</span>
+                    <button onclick="openManageAllOffersModal()" class="bg-slate-100 hover:bg-slate-200 text-cmcBlue px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
+                        <i class="fa-solid fa-pen-to-square"></i>
+                        <span>Gerenciar / Editar Anúncios Salvos</span>
                     </button>
                 </div>
 
@@ -831,8 +839,7 @@
             </form>
         </div>
     </div>
-
-    <!-- MODAL: OFERECER LIVRO USADO / NOVO -->
+    <!-- MODAL: OFERECER / EDITAR LIVRO USADO / NOVO -->
     <div id="offer-book-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
             <button onclick="closeOfferModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold">
@@ -842,10 +849,11 @@
                 <i class="fa-solid fa-book-medical"></i>
                 <span>Balcão Solidário CMC</span>
             </div>
-            <h3 class="text-2xl font-extrabold text-slate-900 mb-1">Ofertar Livro para Pais</h3>
+            <h3 id="offer-modal-heading" class="text-2xl font-extrabold text-slate-900 mb-1">Ofertar Livro para Pais</h3>
             <p class="text-xs text-slate-500 mb-5">Vincule seu exemplar ao catálogo oficial 2027 para que outros pais entrem em contato via WhatsApp.</p>
 
             <form id="offer-book-form" onsubmit="handleOfferSubmit(event)" class="space-y-4">
+                <input type="hidden" id="offer-edit-id" value="">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Selecione o Livro Oficial (Lista 2027)</label>
                     <select id="offer-book-select" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-cmcBlue"></select>
@@ -899,9 +907,38 @@
 
                 <div class="pt-3 flex space-x-3">
                     <button type="button" onclick="closeOfferModal()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3.5 rounded-xl font-bold text-xs transition-all">Cancelar</button>
-                    <button type="submit" class="w-2/3 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-xs shadow-md transition-all">Publicar Oferta no Portal</button>
+                    <button type="submit" id="offer-submit-btn" class="w-2/3 bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-xl font-bold text-xs shadow-md transition-all">Publicar Oferta no Portal</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL: GERENCIAR TODOS OS ANÚNCIOS (EDITAR / EXCLUIR) -->
+    <div id="manage-offers-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
+            <button onclick="closeManageAllOffersModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Banco de Dados • CRUD Completo</span>
+            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">Gerenciar Anúncios de Livros Cadastrados</h3>
+            <p class="text-xs text-slate-500 mb-5">Consulte, modifique os dados ou exclua qualquer oferta cadastrada no portal.</p>
+
+            <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: CONFIRMAÇÃO DE EXCLUSÃO -->
+    <div id="confirm-delete-modal" class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-red-50 text-cmcRed flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h4 class="text-lg font-extrabold text-slate-900">Excluir Anúncio?</h4>
+            <p class="text-xs text-slate-600">Esta ação removerá o cadastro deste livro permanentemente do banco de dados.</p>
+            <div class="flex space-x-3 pt-2">
+                <button type="button" onclick="closeConfirmDeleteModal()" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-bold text-xs">Cancelar</button>
+                <button type="button" id="btn-confirm-delete-action" class="w-1/2 bg-cmcRed hover:bg-red-700 text-white py-3 rounded-xl font-bold text-xs shadow-md">Sim, Excluir</button>
+            </div>
         </div>
     </div>
 
@@ -927,15 +964,16 @@
         </div>
     </div>
 
-    <!-- FIREBASE & APPLICATION SCRIPT -->
+    <!-- FIREBASE & PERSISTENT STORAGE SCRIPT -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'cmc-apm-lumina-portal';
         let db = null;
         let auth = null;
+        let cloudReady = false;
 
         try {
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
@@ -955,22 +993,22 @@
                 initAuth().then(() => {
                     onAuthStateChanged(auth, (user) => {
                         if (user) {
+                            cloudReady = true;
+                            const badge = document.getElementById('db-status-badge');
+                            if (badge) badge.innerText = 'Nuvem Sincronizada';
                             initFirestoreListeners();
                         }
                     });
                 }).catch((err) => {
-                    console.warn("Fallback para armazenamento local:", err);
-                    window.loadDefaultMuralData();
-                    window.loadDefaultBookOffers();
+                    console.warn("Modo persistente local ativado:", err);
+                    window.loadLocalData();
                 });
             } else {
-                window.loadDefaultMuralData();
-                window.loadDefaultBookOffers();
+                window.loadLocalData();
             }
         } catch (e) {
-            console.warn("Firebase não inicializado no ambiente:", e);
-            window.loadDefaultMuralData();
-            window.loadDefaultBookOffers();
+            console.warn("Modo persistente local ativado:", e);
+            window.loadLocalData();
         }
 
         function initFirestoreListeners() {
@@ -979,56 +1017,33 @@
             const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'community_items');
             onSnapshot(colRef, (snapshot) => {
                 const items = [];
-                snapshot.forEach(doc => items.push({ id: doc.id, ...doc.data() }));
+                snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
                 if (items.length === 0) {
                     seedInitialMuralData(colRef);
                 } else {
+                    localStorage.setItem('cmc_mural_items_2027', JSON.stringify(items));
                     window.renderMuralData(items);
                 }
             }, () => {
-                window.loadDefaultMuralData();
+                window.loadLocalData();
             });
 
             const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
             onSnapshot(offersColRef, (snapshot) => {
                 const offers = [];
-                snapshot.forEach(doc => offers.push({ id: doc.id, ...doc.data() }));
+                snapshot.forEach(d => offers.push({ id: d.id, ...d.data() }));
                 window.bookOffersData = offers;
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(offers));
                 if (typeof window.renderBooksCatalog === 'function') {
                     window.renderBooksCatalog();
                 }
             }, () => {
-                window.loadDefaultBookOffers();
+                window.loadLocalData();
             });
         }
 
         async function seedInitialMuralData(colRef) {
-            const initialItems = [
-                {
-                    category: 'qdt',
-                    title: 'Semana de Adaptação & Entrega de Boina (6º Ano)',
-                    meta: '3ª Companhia • Início do Ano Letivo',
-                    desc: 'Orientações sobre fardamento diário, corte de cabelo regulamentar e horários de formatura matinal.'
-                },
-                {
-                    category: 'qdt',
-                    title: 'Nivelamento de Língua Inglesa (Ensino Fundamental)',
-                    meta: '6º ao 9º Ano • Primeiras 2 Semanas',
-                    desc: 'Aguardar divulgação do nível antes de adquirir o livro didático de Inglês (adquirir exemplar novo para acesso digital).'
-                },
-                {
-                    category: 'birthday',
-                    title: 'Aluno Gabriel Martins (6º Ano)',
-                    meta: '3ª Companhia • Aniversariante da Semana',
-                    desc: 'Parabéns pelo seu dia! Muita saúde, dedicação e conquistas no Colégio Militar de Curitiba.'
-                },
-                {
-                    category: 'birthday',
-                    title: 'Aluna Sofia Albuquerque (2º Ano EM)',
-                    meta: '1ª Companhia • Aniversariante da Semana',
-                    desc: 'Felicidades e excelente ano letivo junto aos colegas e mestres do CMC!'
-                }
-            ];
+            const initialItems = window.getDefaultMuralSeed();
             for (const item of initialItems) {
                 await addDoc(colRef, item);
             }
@@ -1041,19 +1056,21 @@
             const meta = document.getElementById('mural-meta').value.trim();
             const desc = document.getElementById('mural-desc').value.trim();
 
-            const newItem = { category, title, meta, desc };
+            const newItem = { id: 'mural-' + Date.now(), category, title, meta, desc };
 
-            if (db && auth && auth.currentUser) {
+            // Sempre salva localmente para garantir persistência imediata mesmo sem servidor
+            const currentMural = window.getSavedMuralItems();
+            currentMural.unshift(newItem);
+            localStorage.setItem('cmc_mural_items_2027', JSON.stringify(currentMural));
+            window.renderMuralData(currentMural);
+
+            if (cloudReady && db && auth && auth.currentUser) {
                 try {
                     const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'community_items');
-                    await addDoc(colRef, newItem);
+                    await addDoc(colRef, { category, title, meta, desc });
                 } catch (e) {
-                    console.error("Erro ao salvar no Firestore:", e);
+                    console.error("Erro ao sincronizar mural com a nuvem:", e);
                 }
-            } else {
-                window.muralItemsData = window.muralItemsData || [];
-                window.muralItemsData.unshift(newItem);
-                window.renderMuralData(window.muralItemsData);
             }
 
             window.closeMuralModal();
@@ -1062,6 +1079,7 @@
 
         window.handleOfferSubmit = async function(event) {
             event.preventDefault();
+            const editId = document.getElementById('offer-edit-id').value;
             const bookId = document.getElementById('offer-book-select').value;
             const offerType = document.getElementById('offer-type').value;
             const rawPrice = document.getElementById('offer-price').value.trim();
@@ -1072,25 +1090,77 @@
             const whatsapp = document.getElementById('offer-whatsapp').value.replace(/\D/g, '');
             const notes = document.getElementById('offer-notes').value.trim();
 
-            const newOffer = { bookId, offerType, price, condition, location, parentName, whatsapp, notes };
+            const offerPayload = { bookId, offerType, price, condition, location, parentName, whatsapp, notes, updatedAt: new Date().toISOString() };
+            const currentOffers = window.getSavedBookOffers();
 
-            if (db && auth && auth.currentUser) {
-                try {
-                    const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
-                    await addDoc(offersColRef, newOffer);
-                } catch (e) {
-                    console.error("Erro ao publicar oferta:", e);
+            if (editId) {
+                // MODIFICAR CADASTRO EXISTENTE
+                const idx = currentOffers.findIndex(o => o.id === editId);
+                if (idx !== -1) {
+                    currentOffers[idx] = { ...currentOffers[idx], ...offerPayload };
                 }
-            } else {
-                newOffer.id = 'local-' + Date.now();
-                window.bookOffersData = window.bookOffersData || [];
-                window.bookOffersData.unshift(newOffer);
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
+                window.bookOffersData = currentOffers;
                 window.renderBooksCatalog();
+                if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
+                    window.renderManageAllOffersList();
+                }
+
+                if (cloudReady && db && auth && auth.currentUser && !editId.startsWith('offer-')) {
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027', editId), offerPayload);
+                    } catch (e) {
+                        console.error("Erro ao atualizar oferta na nuvem:", e);
+                    }
+                }
+                window.showToast('Cadastro do livro atualizado com sucesso!');
+            } else {
+                // CRIAR NOVO CADASTRO
+                const localOffer = { id: 'offer-' + Date.now(), ...offerPayload };
+                currentOffers.unshift(localOffer);
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
+                window.bookOffersData = currentOffers;
+                window.renderBooksCatalog();
+
+                if (cloudReady && db && auth && auth.currentUser) {
+                    try {
+                        const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
+                        await addDoc(offersColRef, offerPayload);
+                    } catch (e) {
+                        console.error("Erro ao sincronizar oferta com a nuvem:", e);
+                    }
+                }
+                window.showToast('Oferta salva com sucesso no banco de dados!');
             }
 
             window.closeOfferModal();
             document.getElementById('offer-book-form').reset();
+            document.getElementById('offer-edit-id').value = '';
             window.toggleOfferPriceField();
+        };
+
+        window.executeDeleteBookOffer = async function(offerId, bookId) {
+            const updated = window.getSavedBookOffers().filter(o => o.id !== offerId);
+            localStorage.setItem('cmc_book_offers_2027', JSON.stringify(updated));
+            window.bookOffersData = updated;
+            window.renderBooksCatalog();
+
+            if (!document.getElementById('view-offers-modal').classList.contains('hidden') && bookId) {
+                window.openViewOffersModal(bookId);
+            }
+            if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
+                window.renderManageAllOffersList();
+            }
+
+            if (cloudReady && db && offerId && !offerId.startsWith('offer-')) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027', offerId));
+                } catch (e) {
+                    console.error("Erro ao excluir da nuvem:", e);
+                }
+            }
+            window.closeConfirmDeleteModal();
+            window.showToast('Cadastro excluído com sucesso.');
         };
     </script>
 
@@ -1109,35 +1179,79 @@
             document.getElementById('mural-modal').classList.add('hidden');
         }
 
-        window.muralItemsData = [
-            {
-                category: 'qdt',
-                title: 'Semana de Adaptação & Entrega de Boina (6º Ano)',
-                meta: '3ª Companhia • Início do Ano Letivo',
-                desc: 'Orientações sobre fardamento diário, corte de cabelo regulamentar e horários de formatura matinal.'
-            },
-            {
-                category: 'qdt',
-                title: 'Nivelamento de Língua Inglesa (Ensino Fundamental)',
-                meta: '6º ao 9º Ano • Primeiras 2 Semanas',
-                desc: 'Aguardar divulgação do nível antes de adquirir o livro didático de Inglês (adquirir exemplar novo para acesso digital).'
-            },
-            {
-                category: 'birthday',
-                title: 'Aluno Gabriel Martins (6º Ano)',
-                meta: '3ª Companhia • Aniversariante da Semana',
-                desc: 'Parabéns pelo seu dia! Muita saúde, dedicação e conquistas no Colégio Militar de Curitiba.'
-            },
-            {
-                category: 'birthday',
-                title: 'Aluna Sofia Albuquerque (2º Ano EM)',
-                meta: '1ª Companhia • Aniversariante da Semana',
-                desc: 'Felicidades e excelente ano letivo junto aos colegas e mestres do CMC!'
-            }
-        ];
+        window.showToast = function(message) {
+            const existing = document.getElementById('portal-toast');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.id = 'portal-toast';
+            toast.className = 'fixed bottom-6 right-6 z-50 bg-cmcBlue text-white px-5 py-3.5 rounded-2xl shadow-2xl border border-white/15 text-xs font-bold flex items-center space-x-2.5 animate-bounce';
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-base"></i><span>${message}</span>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3800);
+        };
 
-        window.loadDefaultMuralData = function() {
-            window.renderMuralData(window.muralItemsData);
+        window.getDefaultMuralSeed = function() {
+            return [
+                {
+                    id: 'seed-1',
+                    category: 'qdt',
+                    title: 'Semana de Adaptação & Entrega de Boina (6º Ano)',
+                    meta: '3ª Companhia • Início do Ano Letivo',
+                    desc: 'Orientações sobre fardamento diário, corte de cabelo regulamentar e horários de formatura matinal.'
+                },
+                {
+                    id: 'seed-2',
+                    category: 'qdt',
+                    title: 'Nivelamento de Língua Inglesa (Ensino Fundamental)',
+                    meta: '6º ao 9º Ano • Primeiras 2 Semanas',
+                    desc: 'Aguardar divulgação do nível antes de adquirir o livro didático de Inglês (adquirir exemplar novo para acesso digital).'
+                },
+                {
+                    id: 'seed-3',
+                    category: 'birthday',
+                    title: 'Aluno Gabriel Martins (6º Ano)',
+                    meta: '3ª Companhia • Aniversariante da Semana',
+                    desc: 'Parabéns pelo seu dia! Muita saúde, dedicação e conquistas no Colégio Militar de Curitiba.'
+                },
+                {
+                    id: 'seed-4',
+                    category: 'birthday',
+                    title: 'Aluna Sofia Albuquerque (2º Ano EM)',
+                    meta: '1ª Companhia • Aniversariante da Semana',
+                    desc: 'Felicidades e excelente ano letivo junto aos colegas e mestres do CMC!'
+                }
+            ];
+        };
+
+        window.getSavedMuralItems = function() {
+            try {
+                const raw = localStorage.getItem('cmc_mural_items_2027');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+                }
+            } catch (e) {}
+            const seed = window.getDefaultMuralSeed();
+            localStorage.setItem('cmc_mural_items_2027', JSON.stringify(seed));
+            return seed;
+        };
+
+        window.getSavedBookOffers = function() {
+            try {
+                const raw = localStorage.getItem('cmc_book_offers_2027');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (e) {}
+            return [];
+        };
+
+        window.loadLocalData = function() {
+            const muralItems = window.getSavedMuralItems();
+            window.renderMuralData(muralItems);
+            window.bookOffersData = window.getSavedBookOffers();
+            window.renderBooksCatalog();
         };
 
         window.renderMuralData = function(items) {
@@ -1962,12 +2076,7 @@
         };
 
         let selectedBookGrade = 'all';
-        window.bookOffersData = window.bookOffersData || [];
-
-        window.loadDefaultBookOffers = function() {
-            window.bookOffersData = [];
-            window.renderBooksCatalog();
-        };
+        window.bookOffersData = window.getSavedBookOffers();
 
         function toggleReuseDetails() {
             const panel = document.getElementById('reuse-details-panel');
@@ -1999,6 +2108,8 @@
             const subjectFilter = document.getElementById('book-subject-filter')?.value || 'all';
             const onlyOffers = document.getElementById('filter-only-offers')?.checked || false;
 
+            const allOffers = window.bookOffersData || window.getSavedBookOffers();
+
             const filteredBooks = OFFICIAL_BOOKS_2027.filter(book => {
                 const matchGrade = selectedBookGrade === 'all' || book.grades.includes(selectedBookGrade);
                 const matchSubject = subjectFilter === 'all' || book.subject.toLowerCase().includes(subjectFilter.toLowerCase());
@@ -2009,14 +2120,14 @@
                     book.isbn.toLowerCase().includes(searchQuery) ||
                     book.publisher.toLowerCase().includes(searchQuery);
 
-                const bookOffers = (window.bookOffersData || []).filter(o => o.bookId === book.id);
+                const bookOffers = allOffers.filter(o => o.bookId === book.id);
                 const matchOffers = !onlyOffers || bookOffers.length > 0;
 
                 return matchGrade && matchSubject && matchSearch && matchOffers;
             });
 
             if (countLabel) {
-                countLabel.innerText = `Exibindo ${filteredBooks.length} obra(s) oficial(is) da lista 2027`;
+                countLabel.innerText = `Exibindo ${filteredBooks.length} obra(s) oficial(is) da lista 2027 • ${allOffers.length} oferta(s) ativa(s) de pais`;
             }
 
             if (filteredBooks.length === 0) {
@@ -2031,7 +2142,7 @@
             }
 
             grid.innerHTML = filteredBooks.map(book => {
-                const offers = (window.bookOffersData || []).filter(o => o.bookId === book.id);
+                const offers = allOffers.filter(o => o.bookId === book.id);
                 const gradesBadges = book.grades.map(g => `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-cmcBlue/10 text-cmcBlue">${g}</span>`).join(' ');
 
                 return `
@@ -2099,7 +2210,108 @@
 
         function openOfferModal() {
             populateOfferBookSelect();
+            document.getElementById('offer-edit-id').value = '';
+            document.getElementById('offer-book-form').reset();
+            document.getElementById('offer-modal-heading').innerText = 'Ofertar Livro para Pais';
+            document.getElementById('offer-submit-btn').innerText = 'Publicar Oferta no Portal';
+            toggleOfferPriceField();
             document.getElementById('offer-book-modal').classList.remove('hidden');
+        }
+
+        function openOfferModalForBook(bookId) {
+            populateOfferBookSelect();
+            document.getElementById('offer-edit-id').value = '';
+            document.getElementById('offer-book-form').reset();
+            document.getElementById('offer-modal-heading').innerText = 'Ofertar Livro para Pais';
+            document.getElementById('offer-submit-btn').innerText = 'Publicar Oferta no Portal';
+            document.getElementById('offer-book-select').value = bookId;
+            toggleOfferPriceField();
+            document.getElementById('offer-book-modal').classList.remove('hidden');
+        }
+
+        function openEditOfferModal(offerId) {
+            const allOffers = window.bookOffersData || window.getSavedBookOffers();
+            const offer = allOffers.find(o => o.id === offerId);
+            if (!offer) return;
+
+            populateOfferBookSelect();
+            document.getElementById('offer-edit-id').value = offer.id;
+            document.getElementById('offer-book-select').value = offer.bookId;
+            document.getElementById('offer-type').value = offer.offerType;
+            document.getElementById('offer-price').value = (offer.price === 'Gratuito' || offer.price === 'A combinar (Troca)') ? '' : offer.price;
+            document.getElementById('offer-condition').value = offer.condition;
+            document.getElementById('offer-location').value = offer.location;
+            document.getElementById('offer-parent-name').value = offer.parentName;
+            document.getElementById('offer-whatsapp').value = offer.whatsapp;
+            document.getElementById('offer-notes').value = offer.notes || '';
+
+            document.getElementById('offer-modal-heading').innerText = 'Modificar Cadastro do Livro';
+            document.getElementById('offer-submit-btn').innerText = 'Salvar Alterações';
+            toggleOfferPriceField();
+            document.getElementById('offer-book-modal').classList.remove('hidden');
+        }
+
+        function closeOfferModal() {
+            document.getElementById('offer-book-modal').classList.add('hidden');
+        }
+
+        function requestDeleteBookOffer(offerId, bookId) {
+            const confirmBtn = document.getElementById('btn-confirm-delete-action');
+            confirmBtn.onclick = () => window.executeDeleteBookOffer(offerId, bookId);
+            document.getElementById('confirm-delete-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmDeleteModal() {
+            document.getElementById('confirm-delete-modal').classList.add('hidden');
+        }
+
+        function openManageAllOffersModal() {
+            renderManageAllOffersList();
+            document.getElementById('manage-offers-modal').classList.remove('hidden');
+        }
+
+        function closeManageAllOffersModal() {
+            document.getElementById('manage-offers-modal').classList.add('hidden');
+        }
+
+        function renderManageAllOffersList() {
+            const container = document.getElementById('manage-all-offers-list');
+            const allOffers = window.bookOffersData || window.getSavedBookOffers();
+            if (!container) return;
+
+            if (allOffers.length === 0) {
+                container.innerHTML = `
+                    <div class="p-8 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
+                        <p class="font-bold text-slate-800 text-sm">Nenhum anúncio salvo no banco de dados ainda.</p>
+                        <p class="text-xs text-slate-500">Clique em "Oferecer Livro" para cadastrar o primeiro exemplar.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = allOffers.map(off => {
+                const book = OFFICIAL_BOOKS_2027.find(b => b.id === off.bookId);
+                const bookTitle = book ? `${book.title} (${book.grades.join('/')})` : 'Livro do Catálogo 2027';
+                return `
+                    <div class="p-4 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-1">
+                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${off.offerType} • ${off.price}</span>
+                            <h5 class="font-bold text-slate-900 text-sm">${bookTitle}</h5>
+                            <p class="text-xs text-slate-600">Responsável: <strong>${off.parentName}</strong> • WhatsApp: ${off.whatsapp} • ${off.location}</p>
+                        </div>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button onclick="openEditOfferModal('${off.id}')" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-pen"></i>
+                                <span>Modificar</span>
+                            </button>
+                            <button onclick="requestDeleteBookOffer('${off.id}', '${off.bookId}')" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Excluir</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         function openOfferModalForBook(bookId) {
@@ -2135,7 +2347,8 @@
                 openOfferModalForBook(bookId);
             };
 
-            const offers = (window.bookOffersData || []).filter(o => o.bookId === bookId);
+            const allOffers = window.bookOffersData || window.getSavedBookOffers();
+            const offers = allOffers.filter(o => o.bookId === bookId);
             const listEl = document.getElementById('view-offers-list');
 
             if (offers.length === 0) {
@@ -2162,10 +2375,18 @@
                                 <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-cmcRed mr-1"></i> ${off.location}</p>
                                 ${off.notes ? `<p class="text-xs text-slate-500 italic">"${off.notes}"</p>` : ''}
                             </div>
-                            <a href="https://wa.me/55${off.whatsapp}?text=${waText}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-2 flex-shrink-0">
-                                <i class="fa-brands fa-whatsapp text-base"></i>
-                                <span>Chamar no WhatsApp</span>
-                            </a>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <a href="https://wa.me/55${off.whatsapp}?text=${waText}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-2">
+                                    <i class="fa-brands fa-whatsapp text-base"></i>
+                                    <span>WhatsApp</span>
+                                </a>
+                                <button onclick="openEditOfferModal('${off.id}')" title="Modificar oferta" class="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs transition-all">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="requestDeleteBookOffer('${off.id}', '${book.id}')" title="Remover oferta" class="p-3 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 text-xs transition-all">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
                         </div>
                     `;
                 }).join('');
@@ -2180,12 +2401,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             selectGradeTab('6ano');
-            window.loadDefaultMuralData();
-            if (!window.bookOffersData || window.bookOffersData.length === 0) {
-                window.loadDefaultBookOffers();
-            } else {
-                window.renderBooksCatalog();
-            }
+            window.loadLocalData();
         });
     </script>
 </body>
