@@ -14,6 +14,7 @@ no HTML ou em arquivos versionados:
   `KV_REST_API_URL` e `KV_REST_API_TOKEN`, nomes que a integração de Marketplace
   da Vercel pode fornecer. O token somente leitura não serve para gravações.
 - `BOOK_OFFERS_ADMIN_PASSWORD` (senha forte, com pelo menos 16 caracteres)
+- `BOOK_OFFERS_ADMIN_USERNAME` (identificador do usuário master; padrão `master`)
 - `BOOK_OFFERS_SESSION_SECRET` (segredo aleatório com pelo menos 32 caracteres)
 - `BOOK_OFFERS_USER_ACCOUNTS_ENABLED` (começa como `false`; habilitar só depois
   da revisão do fluxo de contas)
@@ -29,6 +30,11 @@ configurá-los. Não reutilize o token antigo.
   endereço de origem.
 - Modificar e excluir anúncios requer sessão administrativa. A senha é validada
   no servidor; a sessão é um cookie `HttpOnly`, `Secure` e `SameSite=Strict`.
+- O usuário master autentica com nome de usuário e senha definidos no servidor;
+  contas básicas nunca recebem nem podem solicitar privilégios administrativos.
+- O master pode consultar, criar, editar, desativar, reativar e excluir contas
+  básicas. A exclusão permanente da conta remove também os anúncios associados
+  em uma operação atômica. As rotas não retornam hashes nem sais de senha.
 - Operações de alteração nos arrays JSON são executadas com scripts Lua no Redis,
   evitando a sequência de leitura e gravação concorrente que podia perder ofertas.
 - O formato e as chaves existentes dos anúncios e do mural são preservados.
@@ -46,8 +52,8 @@ configurá-los. Não reutilize o token antigo.
 - A lista pública atualiza as ofertas a cada 15 segundos enquanto a página está
   visível. Uma atualização realmente instantânea exigiria um canal push em
   tempo real; esse MVP evita adicionar infraestrutura ou custo.
-- O administrador continua entrando pelo painel administrativo existente. O
-  primeiro usuário com conta básica não recebe privilégios administrativos.
+- O master continua entrando pelo painel administrativo existente. O primeiro
+  usuário com conta básica não recebe privilégios administrativos.
 - A interface só confirma uma publicação depois que o servidor confirma a gravação.
 
 O endpoint não fornece uma interface de administração de avisos do mural; essa
