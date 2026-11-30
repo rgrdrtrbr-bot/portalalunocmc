@@ -379,7 +379,7 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <span class="text-xs text-slate-500">Já cadastrou um livro e quer alterar valor, observação ou remover?</span>
+                    <span class="text-xs text-slate-500">A edição e a remoção de anúncios são restritas à administração.</span>
                     <button onclick="openManageAllOffersModal()" class="bg-slate-100 hover:bg-slate-200 text-cmcBlue px-4 py-2 rounded-xl font-bold text-xs transition-all flex items-center space-x-2">
                         <i class="fa-solid fa-pen-to-square"></i>
                         <span>Gerenciar / Editar Anúncios Salvos</span>
@@ -921,9 +921,23 @@
             </button>
             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Banco de Dados • CRUD Completo</span>
             <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">Gerenciar Anúncios de Livros Cadastrados</h3>
-            <p class="text-xs text-slate-500 mb-5">Consulte, modifique os dados ou exclua qualquer oferta cadastrada no portal.</p>
+            <p class="text-xs text-slate-500 mb-5">A consulta é pública. A edição e a exclusão exigem autenticação administrativa.</p>
 
-            <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+            <div id="book-admin-login" class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <form onsubmit="submitBookAdminLogin(event)" class="space-y-3">
+                    <label for="book-admin-password" class="block text-xs font-bold uppercase text-slate-700">Senha administrativa</label>
+                    <input id="book-admin-password" type="password" autocomplete="current-password" required class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" placeholder="Digite sua senha administrativa">
+                    <div id="book-admin-login-status" class="hidden text-xs" role="status" aria-live="polite"></div>
+                    <button type="submit" class="rounded-xl bg-cmcBlue px-4 py-3 text-xs font-bold text-white">Entrar para gerenciar</button>
+                </form>
+            </div>
+            <div id="book-admin-content" class="hidden">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <p class="text-xs font-semibold text-emerald-800">Acesso administrativo ativo neste navegador.</p>
+                    <button type="button" onclick="logoutBookAdmin()" class="text-xs font-bold text-slate-600 underline">Sair</button>
+                </div>
+                <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+            </div>
         </div>
     </div>
 
@@ -964,297 +978,165 @@
         </div>
     </div>
 
-    <!-- FIREBASE & PERSISTENT STORAGE SCRIPT -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <!-- SERVER-SIDE PERSISTENCE: credentials stay in Vercel environment variables -->
+    <script>
+        const PORTAL_DATA_API = '/api/portal-data';
+        window.portalAdminAuthenticated = false;
 
-        // Configuração do Banco Global Upstash Redis (cmc-livros-db) na Vercel
-        const UPSTASH_CONFIG = {
-            url: "https://probable-prawn-229868.upstash.io",
-            token: "gQAAAAAAA4HsAAIgcDJiOTczYTdkNDZiMTU0YWNhODVmZjY5ZjlmYjI1ZGYxMA",
-            offersKey: "cmc_portal_2027_book_offers",
-            muralKey: "cmc_portal_2027_mural_items"
-        };
-
-        // Helper para executar comandos REST no Upstash Redis de forma segura
-        async function upstashCommand(commandArray) {
-            try {
-                const response = await fetch(UPSTASH_CONFIG.url, {
-                    method: "POST",
-                    headers: {
-                        "Authorization": `Bearer ${UPSTASH_CONFIG.token}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify(commandArray)
-                });
-                if (!response.ok) {
-                    throw new Error(`Upstash HTTP ${response.status}`);
-                }
-                const data = await response.json();
-                return data.result;
-            } catch (err) {
-                console.warn("Falha na comunicação com Upstash Redis:", err);
-                return null;
-            }
-        }
-
-        async function loadGlobalOffersFromUpstash() {
-            const rawResult = await upstashCommand(["GET", UPSTASH_CONFIG.offersKey]);
-            if (rawResult) {
-                try {
-                    const parsed = typeof rawResult === "string" ? JSON.parse(rawResult) : rawResult;
-                    if (Array.isArray(parsed)) {
-                        window.bookOffersData = parsed;
-                        localStorage.setItem('cmc_book_offers_2027', JSON.stringify(parsed));
-                        if (typeof window.renderBooksCatalog === "function") {
-                            window.renderBooksCatalog();
-                        }
-                        const badge = document.getElementById('db-status-badge');
-                        if (badge) badge.innerText = 'Upstash Global Ativo';
-                        return true;
-                    }
-                } catch (e) {
-                    console.warn("Erro ao interpretar ofertas do Upstash:", e);
-                }
-            }
-            return false;
-        }
-
-        async function saveGlobalOffersToUpstash(offersArray) {
-            return await upstashCommand(["SET", UPSTASH_CONFIG.offersKey, JSON.stringify(offersArray)]);
-        }
-
-        async function loadGlobalMuralFromUpstash() {
-            const rawResult = await upstashCommand(["GET", UPSTASH_CONFIG.muralKey]);
-            if (rawResult) {
-                try {
-                    const parsed = typeof rawResult === "string" ? JSON.parse(rawResult) : rawResult;
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        localStorage.setItem('cmc_mural_items_2027', JSON.stringify(parsed));
-                        window.renderMuralData(parsed);
-                        return true;
-                    }
-                } catch (e) {
-                    console.warn("Erro ao interpretar mural do Upstash:", e);
-                }
-            }
-            return false;
-        }
-
-        async function saveGlobalMuralToUpstash(muralArray) {
-            return await upstashCommand(["SET", UPSTASH_CONFIG.muralKey, JSON.stringify(muralArray)]);
-        }
-
-        window.syncGlobalDatabase = async function() {
-            const offersOk = await loadGlobalOffersFromUpstash();
-            const muralOk = await loadGlobalMuralFromUpstash();
-            if (!offersOk && !muralOk) {
-                window.loadLocalData();
-            } else if (!offersOk) {
-                window.bookOffersData = window.getSavedBookOffers();
-                if (typeof window.renderBooksCatalog === "function") {
-                    window.renderBooksCatalog();
-                }
-            }
-        };
-
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'cmc-apm-lumina-portal';
-        let db = null;
-        let auth = null;
-        let cloudReady = false;
-
-        try {
-            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-
-                const initAuth = async () => {
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        await signInWithCustomToken(auth, __initial_auth_token);
-                    } else {
-                        await signInAnonymously(auth);
-                    }
-                };
-
-                initAuth().then(() => {
-                    onAuthStateChanged(auth, (user) => {
-                        if (user) {
-                            cloudReady = true;
-                            const badge = document.getElementById('db-status-badge');
-                            if (badge) badge.innerText = 'Nuvem Sincronizada';
-                            initFirestoreListeners();
-                        }
-                    });
-                }).catch((err) => {
-                    console.warn("Modo persistente local ativado:", err);
-                    window.loadLocalData();
-                });
-            } else {
-                window.syncGlobalDatabase();
-            }
-        } catch (e) {
-            console.warn("Modo persistente local ativado:", e);
-            window.syncGlobalDatabase();
-        }
-
-        function initFirestoreListeners() {
-            if (!db) return;
-
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'community_items');
-            onSnapshot(colRef, (snapshot) => {
-                const items = [];
-                snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
-                if (items.length === 0) {
-                    seedInitialMuralData(colRef);
-                } else {
-                    localStorage.setItem('cmc_mural_items_2027', JSON.stringify(items));
-                    window.renderMuralData(items);
-                }
-            }, () => {
-                window.syncGlobalDatabase();
+        async function portalApi(path, options = {}) {
+            const response = await fetch(`${PORTAL_DATA_API}${path}`, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                ...options,
+                headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
             });
-
-            const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
-            onSnapshot(offersColRef, (snapshot) => {
-                const offers = [];
-                snapshot.forEach(d => offers.push({ id: d.id, ...d.data() }));
-                window.bookOffersData = offers;
-                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(offers));
-                if (typeof window.renderBooksCatalog === 'function') {
-                    window.renderBooksCatalog();
-                }
-            }, () => {
-                window.syncGlobalDatabase();
-            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
+            return data;
         }
 
-        async function seedInitialMuralData(colRef) {
-            const initialItems = window.getDefaultMuralSeed();
-            for (const item of initialItems) {
-                await addDoc(colRef, item);
+        window.refreshPortalData = async function() {
+            const [offersResult, muralResult] = await Promise.all([
+                portalApi('?type=offers'),
+                portalApi('?type=mural')
+            ]);
+            window.bookOffersData = Array.isArray(offersResult.items) ? offersResult.items : [];
+            window.portalAdminAuthenticated = offersResult.isAdmin === true;
+            localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
+            const muralItems = Array.isArray(muralResult.items) && muralResult.items.length
+                ? muralResult.items
+                : window.getDefaultMuralSeed();
+            localStorage.setItem('cmc_mural_items_2027', JSON.stringify(muralItems));
+            window.renderMuralData(muralItems);
+            window.renderBooksCatalog();
+            if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
+                window.updateBookAdminPanel();
             }
-        }
+            const badge = document.getElementById('db-status-badge');
+            if (badge) badge.textContent = 'Banco sincronizado';
+        };
 
         window.handleMuralSubmit = async function(event) {
             event.preventDefault();
-            const category = document.getElementById('mural-category').value;
-            const title = document.getElementById('mural-title').value.trim();
-            const meta = document.getElementById('mural-meta').value.trim();
-            const desc = document.getElementById('mural-desc').value.trim();
-
-            const newItem = { id: 'mural-' + Date.now(), category, title, meta, desc };
-
-            // Salva localmente e sincroniza globalmente no Upstash Redis
-            const currentMural = window.getSavedMuralItems();
-            currentMural.unshift(newItem);
-            localStorage.setItem('cmc_mural_items_2027', JSON.stringify(currentMural));
-            window.renderMuralData(currentMural);
-            await saveGlobalMuralToUpstash(currentMural);
-
-            if (cloudReady && db && auth && auth.currentUser) {
-                try {
-                    const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'community_items');
-                    await addDoc(colRef, { category, title, meta, desc });
-                } catch (e) {
-                    console.error("Erro ao sincronizar mural com a nuvem:", e);
-                }
+            const form = event.currentTarget;
+            const item = {
+                category: document.getElementById('mural-category').value,
+                title: document.getElementById('mural-title').value.trim(),
+                meta: document.getElementById('mural-meta').value.trim(),
+                desc: document.getElementById('mural-desc').value.trim()
+            };
+            const submit = event.currentTarget.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            try {
+                const result = await portalApi('', { method: 'POST', body: JSON.stringify({ type: 'mural', item }) });
+                const items = [result.item, ...(window.muralItemsData || [])];
+                localStorage.setItem('cmc_mural_items_2027', JSON.stringify(items));
+                window.renderMuralData(items);
+                await window.refreshPortalData().catch(() => {});
+                window.closeMuralModal();
+                form.reset();
+                window.showToast('Aviso publicado.');
+            } catch (error) {
+                window.showToast(error.message);
+            } finally {
+                submit.disabled = false;
             }
-
-            window.closeMuralModal();
-            event.target.reset();
         };
 
         window.handleOfferSubmit = async function(event) {
             event.preventDefault();
+            const form = event.currentTarget;
             const editId = document.getElementById('offer-edit-id').value;
-            const bookId = document.getElementById('offer-book-select').value;
             const offerType = document.getElementById('offer-type').value;
             const rawPrice = document.getElementById('offer-price').value.trim();
-            const price = offerType === 'Doação' ? 'Gratuito' : (offerType === 'Troca' && !rawPrice ? 'A combinar (Troca)' : (rawPrice || 'A combinar'));
-            const condition = document.getElementById('offer-condition').value;
-            const location = document.getElementById('offer-location').value.trim();
-            const parentName = document.getElementById('offer-parent-name').value.trim();
-            const whatsapp = document.getElementById('offer-whatsapp').value.replace(/\D/g, '');
-            const notes = document.getElementById('offer-notes').value.trim();
-
-            const offerPayload = { bookId, offerType, price, condition, location, parentName, whatsapp, notes, updatedAt: new Date().toISOString() };
-            const currentOffers = window.getSavedBookOffers();
-
-            if (editId) {
-                // MODIFICAR CADASTRO EXISTENTE
-                const idx = currentOffers.findIndex(o => o.id === editId);
-                if (idx !== -1) {
-                    currentOffers[idx] = { ...currentOffers[idx], ...offerPayload };
+            const offer = {
+                bookId: document.getElementById('offer-book-select').value,
+                offerType,
+                price: offerType === 'Doação' ? 'Gratuito' : (offerType === 'Troca' && !rawPrice ? 'A combinar (Troca)' : (rawPrice || 'A combinar')),
+                condition: document.getElementById('offer-condition').value,
+                location: document.getElementById('offer-location').value.trim(),
+                parentName: document.getElementById('offer-parent-name').value.trim(),
+                whatsapp: document.getElementById('offer-whatsapp').value.replace(/\D/g, ''),
+                notes: document.getElementById('offer-notes').value.trim()
+            };
+            const submit = document.getElementById('offer-submit-btn');
+            submit.disabled = true;
+            try {
+                let result;
+                if (editId) {
+                    result = await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
+                } else {
+                    result = await portalApi('', { method: 'POST', body: JSON.stringify({ type: 'offer', offer }) });
                 }
-                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
-                window.bookOffersData = currentOffers;
-                await saveGlobalOffersToUpstash(currentOffers);
+                if (editId) {
+                    window.bookOffersData = (window.bookOffersData || []).map(item => item.id === editId ? { ...item, ...offer } : item);
+                } else if (result.offer) {
+                    window.bookOffersData = [result.offer, ...(window.bookOffersData || [])];
+                }
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
                 window.renderBooksCatalog();
-                if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
-                    window.renderManageAllOffersList();
-                }
-
-                if (cloudReady && db && auth && auth.currentUser && !editId.startsWith('offer-')) {
-                    try {
-                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027', editId), offerPayload);
-                    } catch (e) {
-                        console.error("Erro ao atualizar oferta na nuvem:", e);
-                    }
-                }
-                window.showToast('Cadastro do livro atualizado globalmente!');
-            } else {
-                // CRIAR NOVO CADASTRO
-                const localOffer = { id: 'offer-' + Date.now(), ...offerPayload };
-                currentOffers.unshift(localOffer);
-                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(currentOffers));
-                window.bookOffersData = currentOffers;
-                await saveGlobalOffersToUpstash(currentOffers);
-                window.renderBooksCatalog();
-
-                if (cloudReady && db && auth && auth.currentUser) {
-                    try {
-                        const offersColRef = collection(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027');
-                        await addDoc(offersColRef, offerPayload);
-                    } catch (e) {
-                        console.error("Erro ao sincronizar oferta com a nuvem:", e);
-                    }
-                }
-                window.showToast('Oferta salva globalmente no banco de dados!');
+                window.updateBookAdminPanel();
+                await window.refreshPortalData().catch(() => {});
+                window.closeOfferModal();
+                form.reset();
+                document.getElementById('offer-edit-id').value = '';
+                window.toggleOfferPriceField();
+                window.showToast(editId ? 'Anúncio atualizado.' : 'Oferta publicada.');
+            } catch (error) {
+                window.showToast(error.message);
+            } finally {
+                submit.disabled = false;
             }
-
-            window.closeOfferModal();
-            document.getElementById('offer-book-form').reset();
-            document.getElementById('offer-edit-id').value = '';
-            window.toggleOfferPriceField();
         };
 
         window.executeDeleteBookOffer = async function(offerId, bookId) {
-            const updated = window.getSavedBookOffers().filter(o => o.id !== offerId);
-            localStorage.setItem('cmc_book_offers_2027', JSON.stringify(updated));
-            window.bookOffersData = updated;
-            await saveGlobalOffersToUpstash(updated);
-            window.renderBooksCatalog();
-
-            if (!document.getElementById('view-offers-modal').classList.contains('hidden') && bookId) {
-                window.openViewOffersModal(bookId);
-            }
-            if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
-                window.renderManageAllOffersList();
-            }
-
-            if (cloudReady && db && offerId && !offerId.startsWith('offer-')) {
-                try {
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'book_offers_2027', offerId));
-                } catch (e) {
-                    console.error("Erro ao excluir da nuvem:", e);
+            try {
+                await portalApi(`?id=${encodeURIComponent(offerId)}`, { method: 'DELETE', body: JSON.stringify({}) });
+                window.bookOffersData = (window.bookOffersData || []).filter(item => item.id !== offerId);
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
+                window.renderBooksCatalog();
+                window.updateBookAdminPanel();
+                await window.refreshPortalData().catch(() => {});
+                if (bookId && !document.getElementById('view-offers-modal').classList.contains('hidden')) {
+                    window.openViewOffersModal(bookId);
                 }
+                window.closeConfirmDeleteModal();
+                window.showToast('Anúncio excluído.');
+            } catch (error) {
+                window.showToast(error.message);
             }
-            window.closeConfirmDeleteModal();
-            window.showToast('Cadastro excluído globalmente.');
+        };
+
+        window.submitBookAdminLogin = async function(event) {
+            event.preventDefault();
+            const status = document.getElementById('book-admin-login-status');
+            const passwordInput = document.getElementById('book-admin-password');
+            const submit = event.currentTarget.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            status.className = 'text-xs text-slate-600';
+            status.textContent = 'Validando acesso…';
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-login', password: passwordInput.value }) });
+                passwordInput.value = '';
+                status.classList.add('hidden');
+                await window.refreshPortalData();
+                window.updateBookAdminPanel();
+            } catch (error) {
+                status.className = 'text-xs text-rose-700';
+                status.textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        };
+
+        window.logoutBookAdmin = async function() {
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-logout' }) });
+                window.portalAdminAuthenticated = false;
+                window.updateBookAdminPanel();
+            } catch (error) {
+                window.showToast('Não foi possível encerrar a sessão administrativa.');
+            }
         };
     </script>
 
@@ -1359,9 +1241,9 @@
 
             qdtList.innerHTML = qdtItems.map(item => `
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-1">
-                    <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${item.meta}</span>
-                    <h4 class="font-bold text-slate-900 text-sm">${item.title}</h4>
-                    <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+                    <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${escapeHtml(item.meta)}</span>
+                    <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(item.title)}</h4>
+                    <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.desc)}</p>
                 </div>
             `).join('');
 
@@ -1371,9 +1253,9 @@
                         <i class="fa-solid fa-gift"></i>
                     </div>
                     <div class="space-y-1">
-                        <span class="text-[11px] font-extrabold text-cmcRed uppercase">${item.meta}</span>
-                        <h4 class="font-bold text-slate-900 text-sm">${item.title}</h4>
-                        <p class="text-xs text-slate-600 leading-relaxed">${item.desc}</p>
+                        <span class="text-[11px] font-extrabold text-cmcRed uppercase">${escapeHtml(item.meta)}</span>
+                        <h4 class="font-bold text-slate-900 text-sm">${escapeHtml(item.title)}</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.desc)}</p>
                     </div>
                 </div>
             `).join('');
@@ -2324,6 +2206,7 @@
         }
 
         function openEditOfferModal(offerId) {
+            if (!window.portalAdminAuthenticated) return;
             const allOffers = window.bookOffersData || window.getSavedBookOffers();
             const offer = allOffers.find(o => o.id === offerId);
             if (!offer) return;
@@ -2350,6 +2233,7 @@
         }
 
         function requestDeleteBookOffer(offerId, bookId) {
+            if (!window.portalAdminAuthenticated) return;
             const confirmBtn = document.getElementById('btn-confirm-delete-action');
             confirmBtn.onclick = () => window.executeDeleteBookOffer(offerId, bookId);
             document.getElementById('confirm-delete-modal').classList.remove('hidden');
@@ -2359,19 +2243,36 @@
             document.getElementById('confirm-delete-modal').classList.add('hidden');
         }
 
-        function openManageAllOffersModal() {
-            renderManageAllOffersList();
+        async function openManageAllOffersModal() {
             document.getElementById('manage-offers-modal').classList.remove('hidden');
+            window.updateBookAdminPanel();
+            try {
+                await window.refreshPortalData();
+            } catch (error) {
+                const status = document.getElementById('book-admin-login-status');
+                status.className = 'text-xs text-rose-700';
+                status.textContent = 'Não foi possível carregar os anúncios do banco. Tente novamente.';
+            }
         }
 
         function closeManageAllOffersModal() {
             document.getElementById('manage-offers-modal').classList.add('hidden');
         }
 
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, char => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[char]);
+        }
+
         function renderManageAllOffersList() {
             const container = document.getElementById('manage-all-offers-list');
             const allOffers = window.bookOffersData || window.getSavedBookOffers();
             if (!container) return;
+            if (!window.portalAdminAuthenticated) {
+                container.innerHTML = '';
+                return;
+            }
 
             if (allOffers.length === 0) {
                 container.innerHTML = `
@@ -2389,16 +2290,17 @@
                 return `
                     <div class="p-4 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-1">
-                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${off.offerType} • ${off.price}</span>
-                            <h5 class="font-bold text-slate-900 text-sm">${bookTitle}</h5>
-                            <p class="text-xs text-slate-600">Responsável: <strong>${off.parentName}</strong> • WhatsApp: ${off.whatsapp} • ${off.location}</p>
+                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
+                            <h5 class="font-bold text-slate-900 text-sm">${escapeHtml(bookTitle)}</h5>
+                            <p class="text-xs text-slate-600">Responsável: <strong>${escapeHtml(off.parentName)}</strong> • WhatsApp: ${escapeHtml(off.whatsapp)} • ${escapeHtml(off.location)}</p>
+                            ${off.notes ? `<p class="text-xs text-slate-500">${escapeHtml(off.notes)}</p>` : ''}
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
-                            <button onclick="openEditOfferModal('${off.id}')" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
+                            <button type="button" data-edit-offer="${escapeHtml(off.id)}" class="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
                                 <i class="fa-solid fa-pen"></i>
                                 <span>Modificar</span>
                             </button>
-                            <button onclick="requestDeleteBookOffer('${off.id}', '${off.bookId}')" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
+                            <button type="button" data-delete-offer="${escapeHtml(off.id)}" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
                                 <i class="fa-solid fa-trash-can"></i>
                                 <span>Excluir</span>
                             </button>
@@ -2406,7 +2308,24 @@
                     </div>
                 `;
             }).join('');
+
+            container.querySelectorAll('[data-edit-offer]').forEach(button => {
+                button.addEventListener('click', () => openEditOfferModal(button.dataset.editOffer));
+            });
+            container.querySelectorAll('[data-delete-offer]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const offer = allOffers.find(item => item.id === button.dataset.deleteOffer);
+                    if (offer) requestDeleteBookOffer(offer.id, offer.bookId);
+                });
+            });
         }
+
+        window.updateBookAdminPanel = function() {
+            const authenticated = window.portalAdminAuthenticated === true;
+            document.getElementById('book-admin-login').classList.toggle('hidden', authenticated);
+            document.getElementById('book-admin-content').classList.toggle('hidden', !authenticated);
+            if (authenticated) renderManageAllOffersList();
+        };
 
         function openOfferModalForBook(bookId) {
             populateOfferBookSelect();
@@ -2461,25 +2380,19 @@
                         <div class="p-4 sm:p-5 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                             <div class="space-y-1.5">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-md ${badgeColor}">${off.offerType}</span>
-                                    <span class="text-sm font-extrabold text-slate-900">${off.price}</span>
-                                    <span class="text-xs font-semibold text-slate-500">• ${off.condition}</span>
+                                    <span class="text-xs font-extrabold px-2.5 py-0.5 rounded-md ${badgeColor}">${escapeHtml(off.offerType)}</span>
+                                    <span class="text-sm font-extrabold text-slate-900">${escapeHtml(off.price)}</span>
+                                    <span class="text-xs font-semibold text-slate-500">• ${escapeHtml(off.condition)}</span>
                                 </div>
-                                <h5 class="font-bold text-slate-800 text-sm">${off.parentName}</h5>
-                                <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-cmcRed mr-1"></i> ${off.location}</p>
-                                ${off.notes ? `<p class="text-xs text-slate-500 italic">"${off.notes}"</p>` : ''}
+                                <h5 class="font-bold text-slate-800 text-sm">${escapeHtml(off.parentName)}</h5>
+                                <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-cmcRed mr-1"></i> ${escapeHtml(off.location)}</p>
+                                ${off.notes ? `<p class="text-xs text-slate-500 italic">"${escapeHtml(off.notes)}"</p>` : ''}
                             </div>
                             <div class="flex items-center gap-2 flex-shrink-0">
-                                <a href="https://wa.me/55${off.whatsapp}?text=${waText}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-2">
+                                <a href="https://wa.me/55${escapeHtml(off.whatsapp)}?text=${waText}" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-2">
                                     <i class="fa-brands fa-whatsapp text-base"></i>
                                     <span>WhatsApp</span>
                                 </a>
-                                <button onclick="openEditOfferModal('${off.id}')" title="Modificar oferta" class="p-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs transition-all">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
-                                <button onclick="requestDeleteBookOffer('${off.id}', '${book.id}')" title="Remover oferta" class="p-3 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 text-xs transition-all">
-                                    <i class="fa-solid fa-trash-can"></i>
-                                </button>
                             </div>
                         </div>
                     `;
@@ -2496,6 +2409,10 @@
         window.addEventListener('DOMContentLoaded', () => {
             selectGradeTab('6ano');
             window.loadLocalData();
+            window.refreshPortalData().catch(() => {
+                const badge = document.getElementById('db-status-badge');
+                if (badge) badge.textContent = 'Banco indisponível';
+            });
         });
     </script>
 </body>

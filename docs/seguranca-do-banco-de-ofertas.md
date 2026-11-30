@@ -1,0 +1,36 @@
+# Segurança do banco de ofertas do Portal Aluno CMC
+
+## Ação obrigatória antes da publicação
+
+O token REST do Upstash que estava no JavaScript público deve ser tratado como
+comprometido. Revogue-o no Upstash e gere um novo antes de publicar esta versão.
+Remover o token do HTML não invalida cópias já carregadas, o histórico público do
+Git ou versões anteriores do site.
+
+Configure no projeto Vercel, como variáveis privadas do servidor, sem colocá-las
+no HTML ou em arquivos versionados:
+
+- `UPSTASH_REDIS_REST_URL`
+- `UPSTASH_REDIS_REST_TOKEN` (o token recém-gerado)
+- `BOOK_OFFERS_ADMIN_PASSWORD` (senha forte, com pelo menos 16 caracteres)
+- `BOOK_OFFERS_SESSION_SECRET` (segredo aleatório com pelo menos 32 caracteres)
+
+Selecione os ambientes necessários no Vercel e gere uma nova implantação após
+configurá-los. Não reutilize o token antigo.
+
+## Comportamento da API
+
+- `GET /api/portal-data?type=offers` e `?type=mural` retornam os dados públicos.
+- Pais podem criar anúncios. A publicação de avisos no mural exige sessão
+  administrativa. Os dados são validados e há limitação de frequência por
+  endereço de origem.
+- Modificar e excluir anúncios requer sessão administrativa. A senha é validada
+  no servidor; a sessão é um cookie `HttpOnly`, `Secure` e `SameSite=Strict`.
+- Operações de alteração nos arrays JSON são executadas com scripts Lua no Redis,
+  evitando a sequência de leitura e gravação concorrente que podia perder ofertas.
+- O formato e as chaves existentes dos anúncios e do mural são preservados.
+- A interface só confirma uma publicação depois que o servidor confirma a gravação.
+
+O endpoint não fornece uma interface de administração de avisos do mural; essa
+rotina preserva a possibilidade atual de publicar avisos e não expõe comandos
+Redis ao navegador.
