@@ -1856,6 +1856,7 @@
                 publisher: 'Não especificada na relação do CMC',
                 isbn: 'Não especificado na relação do CMC',
                 primaryIsbn: '',
+                coverImage: 'capas/dicionario-portugues-6-7.svg',
                 coverColor: 'from-slate-600 to-slate-900',
                 coverTag: 'DICIONÁRIO',
                 reuseNote: 'Indicado nas listas do 6º e 7º anos',
@@ -2514,7 +2515,7 @@
                     <span class="text-[10px] font-extrabold uppercase tracking-wider opacity-90 border-b border-white/25 pb-1 text-left">${book.publisher.split('/')[0]}</span>
                     <span class="text-sm font-extrabold leading-snug text-left">${book.coverTag}</span>
                     <span class="text-[10px] font-semibold opacity-90 text-left">${book.grades.join(', ')}</span>
-                    <img src="capas/${book.id}.jpg" alt="${book.title}" data-step="0" onerror="handleCoverImgError(this, '${book.primaryIsbn}', '${book.id}')" class="absolute inset-0 w-full h-full object-cover bg-white">
+                    <img src="${book.coverImage || `capas/${book.id}.jpg`}" alt="${book.title}" data-step="0" onerror="handleCoverImgError(this, '${book.primaryIsbn}', '${book.id}')" class="absolute inset-0 w-full h-full object-cover bg-white">
                 </div>
             `;
             document.getElementById('cover-zoom-modal').classList.remove('hidden');
@@ -2603,7 +2604,7 @@
                                     <span class="text-[8px] font-extrabold uppercase tracking-wider opacity-85 border-b border-white/25 pb-1">${book.publisher.split('/')[0]}</span>
                                     <span class="text-[10px] font-extrabold leading-tight">${book.coverTag}</span>
                                     <span class="text-[8px] font-semibold opacity-90 truncate">${book.grades[0]}</span>
-                                    <img src="capas/${book.id}.jpg" alt="${book.title}" data-step="0" onerror="handleCoverImgError(this, '${book.primaryIsbn}', '${book.id}')" class="absolute inset-0 w-full h-full object-cover bg-white group-hover:scale-105 transition-transform">
+                                    <img src="${book.coverImage || `capas/${book.id}.jpg`}" alt="${book.title}" data-step="0" onerror="handleCoverImgError(this, '${book.primaryIsbn}', '${book.id}')" class="absolute inset-0 w-full h-full object-cover bg-white group-hover:scale-105 transition-transform">
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <div class="flex flex-wrap gap-1 mb-1.5">${gradesBadges}</div>
