@@ -978,6 +978,8 @@
 
             <div id="book-admin-login" class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <form onsubmit="submitBookAdminLogin(event)" class="space-y-3">
+                    <label for="book-admin-username" class="block text-xs font-bold uppercase text-slate-700">Usuário master</label>
+                    <input id="book-admin-username" type="text" autocomplete="username" required class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" placeholder="master">
                     <label for="book-admin-password" class="block text-xs font-bold uppercase text-slate-700">Senha administrativa</label>
                     <input id="book-admin-password" type="password" autocomplete="current-password" required class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm" placeholder="Digite sua senha administrativa">
                     <div id="book-admin-login-status" class="hidden text-xs" role="status" aria-live="polite"></div>
@@ -986,10 +988,35 @@
             </div>
             <div id="book-admin-content" class="hidden">
                 <div class="mb-4 flex items-center justify-between gap-3">
-                    <p class="text-xs font-semibold text-emerald-800">Acesso administrativo ativo neste navegador.</p>
+                    <p class="text-xs font-semibold text-emerald-800">Sessão master ativa neste navegador.</p>
                     <button type="button" onclick="logoutBookAdmin()" class="text-xs font-bold text-slate-600 underline">Sair</button>
                 </div>
-                <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+                <div class="mb-4 flex gap-2">
+                    <button type="button" onclick="showBookAdminTab('offers')" id="book-admin-tab-offers" class="rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white">Anúncios</button>
+                    <button type="button" onclick="showBookAdminTab('users')" id="book-admin-tab-users" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700">Contas</button>
+                </div>
+                <div id="book-admin-offers-panel">
+                    <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+                </div>
+                <div id="book-admin-users-panel" class="hidden space-y-4">
+                    <form onsubmit="submitAdminUserCreate(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <label class="text-xs font-semibold text-slate-700">Nome completo
+                            <input id="admin-new-user-name" required minlength="3" maxlength="100" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-700">Telefone
+                            <input id="admin-new-user-phone" required inputmode="tel" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </label>
+                        <label class="text-xs font-semibold text-slate-700 sm:col-span-2">Senha inicial (mínimo 12 caracteres)
+                            <input id="admin-new-user-password" required type="password" minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+                        </label>
+                        <div class="sm:col-span-2 flex items-center justify-between gap-3">
+                            <p id="admin-users-status" class="text-xs text-slate-600" role="status" aria-live="polite"></p>
+                            <button type="submit" class="shrink-0 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white">Criar conta básica</button>
+                        </div>
+                    </form>
+                    <p class="text-xs text-slate-500">Contas criadas aqui recebem apenas acesso básico. A exclusão permanente também remove os anúncios daquela conta.</p>
+                    <div id="admin-users-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
+                </div>
             </div>
         </div>
     </div>
@@ -1347,13 +1374,14 @@
         window.submitBookAdminLogin = async function(event) {
             event.preventDefault();
             const status = document.getElementById('book-admin-login-status');
+            const usernameInput = document.getElementById('book-admin-username');
             const passwordInput = document.getElementById('book-admin-password');
             const submit = event.currentTarget.querySelector('button[type="submit"]');
             submit.disabled = true;
             status.className = 'text-xs text-slate-600';
             status.textContent = 'Validando acesso…';
             try {
-                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-login', password: passwordInput.value }) });
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-login', username: usernameInput.value, password: passwordInput.value }) });
                 passwordInput.value = '';
                 status.classList.add('hidden');
                 await window.refreshPortalData();
@@ -1364,6 +1392,118 @@
             } finally {
                 submit.disabled = false;
             }
+        };
+
+        window.showBookAdminTab = async function(tab) {
+            const users = tab === 'users';
+            document.getElementById('book-admin-offers-panel').classList.toggle('hidden', users);
+            document.getElementById('book-admin-users-panel').classList.toggle('hidden', !users);
+            document.getElementById('book-admin-tab-offers').className = users
+                ? 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700'
+                : 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white';
+            document.getElementById('book-admin-tab-users').className = users
+                ? 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white'
+                : 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700';
+            if (users) await window.loadAdminUsers();
+        };
+
+        window.loadAdminUsers = async function() {
+            const list = document.getElementById('admin-users-list');
+            const status = document.getElementById('admin-users-status');
+            if (!list) return;
+            list.innerHTML = '<p class="py-4 text-center text-xs text-slate-500">Carregando contas…</p>';
+            try {
+                const result = await portalApi('?type=admin-users');
+                const users = Array.isArray(result.items) ? result.items : [];
+                if (!users.length) {
+                    list.innerHTML = '<p class="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">Nenhuma conta cadastrada.</p>';
+                    return;
+                }
+                list.innerHTML = users.map(user => {
+                    const disabled = user.status === 'disabled';
+                    const created = user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '—';
+                    return `<article class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <p class="text-xs font-bold text-slate-800">${escapeHtml(disabled ? 'Desativada' : 'Ativa')} · criada em ${escapeHtml(created)}</p>
+                            ${user.createdByAdmin ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Criada pelo master</span>' : ''}
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <label class="text-[11px] font-semibold text-slate-600">Nome
+                                <input data-admin-user-name="${escapeHtml(user.id)}" value="${escapeHtml(user.fullName)}" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            </label>
+                            <label class="text-[11px] font-semibold text-slate-600">Telefone
+                                <input data-admin-user-phone="${escapeHtml(user.id)}" value="${escapeHtml(user.phone)}" inputmode="tel" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            </label>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" data-admin-user-update="${escapeHtml(user.id)}" class="rounded-lg bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-800">Salvar dados</button>
+                            <button type="button" data-admin-user-status="${escapeHtml(user.id)}" data-next-status="${disabled ? 'active' : 'disabled'}" class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">${disabled ? 'Reativar conta' : 'Desativar conta'}</button>
+                            <button type="button" data-admin-user-delete="${escapeHtml(user.id)}" data-admin-user-name-label="${escapeHtml(user.fullName)}" class="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-bold text-red-800">Excluir conta e anúncios</button>
+                        </div>
+                    </article>`;
+                }).join('');
+                list.querySelectorAll('[data-admin-user-update]').forEach(button => button.addEventListener('click', () => window.updateAdminUser(button.dataset.adminUserUpdate)));
+                list.querySelectorAll('[data-admin-user-status]').forEach(button => button.addEventListener('click', () => window.setAdminUserStatus(button.dataset.adminUserStatus, button.dataset.nextStatus)));
+                list.querySelectorAll('[data-admin-user-delete]').forEach(button => button.addEventListener('click', () => window.deleteAdminUser(button.dataset.adminUserDelete, button.dataset.adminUserNameLabel)));
+                if (status) status.textContent = `${users.length} conta(s)`;
+            } catch (error) {
+                list.innerHTML = `<p class="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">${escapeHtml(error.message || 'Não foi possível carregar as contas.')}</p>`;
+            }
+        };
+
+        window.submitAdminUserCreate = async function(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const status = document.getElementById('admin-users-status');
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            if (status) status.textContent = 'Criando conta básica…';
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({
+                    action: 'admin-user-create',
+                    fullName: document.getElementById('admin-new-user-name').value,
+                    phone: document.getElementById('admin-new-user-phone').value,
+                    password: document.getElementById('admin-new-user-password').value
+                }) });
+                form.reset();
+                if (status) status.textContent = 'Conta básica criada.';
+                await window.loadAdminUsers();
+            } catch (error) {
+                if (status) status.textContent = error.message || 'Não foi possível criar a conta.';
+            } finally {
+                button.disabled = false;
+            }
+        };
+
+        window.updateAdminUser = async function(id) {
+            const fullName = document.querySelector(`[data-admin-user-name="${CSS.escape(id)}"]`)?.value || '';
+            const phone = document.querySelector(`[data-admin-user-phone="${CSS.escape(id)}"]`)?.value || '';
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-update', id, fullName, phone }) });
+                window.showToast('Dados da conta atualizados.');
+                await window.loadAdminUsers();
+            } catch (error) { window.showToast(error.message); }
+        };
+
+        window.setAdminUserStatus = async function(id, status) {
+            const message = status === 'disabled' ? 'Desativar esta conta? A pessoa não poderá entrar, mas você poderá reativá-la depois.' : 'Reativar esta conta?';
+            if (!window.confirm(message)) return;
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-status', id, status }) });
+                window.showToast(status === 'disabled' ? 'Conta desativada.' : 'Conta reativada.');
+                await window.loadAdminUsers();
+            } catch (error) { window.showToast(error.message); }
+        };
+
+        window.deleteAdminUser = async function(id, name) {
+            if (!window.confirm(`Excluir permanentemente a conta de ${name} e todos os anúncios associados? Esta ação não pode ser desfeita.`)) return;
+            if (!window.confirm('Confirme novamente: remover a conta e seus anúncios do banco de dados?')) return;
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-delete', id }) });
+                window.showToast('Conta e anúncios associados excluídos.');
+                await window.refreshPortalData();
+                await window.loadAdminUsers();
+            } catch (error) { window.showToast(error.message); }
         };
 
         window.logoutBookAdmin = async function() {

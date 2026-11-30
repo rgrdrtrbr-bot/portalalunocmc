@@ -52,6 +52,68 @@ redis.call('SET', KEYS[1], cjson.encode(users))
 return 1
 `;
 
+const UPDATE_USER_PROFILE = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return -1 end
+local users = cjson.decode(raw)
+for _, user in ipairs(users) do
+  if user.phone == ARGV[3] and tostring(user.id) ~= ARGV[1] then return -2 end
+end
+for i, user in ipairs(users) do
+  if tostring(user.id) == ARGV[1] then
+    user.fullName = ARGV[2]
+    user.phone = ARGV[3]
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
+    return 1
+  end
+end
+return 0
+`;
+
+const SET_USER_STATUS = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if tostring(user.id) == ARGV[1] then
+    user.status = ARGV[2]
+    user.updatedAt = ARGV[3]
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
+    return 1
+  end
+end
+return 0
+`;
+
+const DELETE_USER_AND_OWN_OFFERS = `
+local usersRaw = redis.call('GET', KEYS[1])
+if not usersRaw then return 0 end
+local users = cjson.decode(usersRaw)
+local found = false
+for i = #users, 1, -1 do
+  if tostring(users[i].id) == ARGV[1] then
+    table.remove(users, i)
+    found = true
+    break
+  end
+end
+if not found then return 0 end
+local offersRaw = redis.call('GET', KEYS[2])
+local offers = offersRaw and cjson.decode(offersRaw) or {}
+local removedOffers = 0
+for i = #offers, 1, -1 do
+  if tostring(offers[i].ownerUserId or '') == ARGV[1] then
+    table.remove(offers, i)
+    removedOffers = removedOffers + 1
+  end
+end
+redis.call('SET', KEYS[1], #users == 0 and '[]' or cjson.encode(users))
+redis.call('SET', KEYS[2], #offers == 0 and '[]' or cjson.encode(offers))
+return removedOffers + 1
+`;
+
 const CHANGE_OWN_OFFER_STATUS = `
 local raw = redis.call('GET', KEYS[1])
 if not raw then return 0 end
@@ -215,7 +277,7 @@ async function findCurrentUser(req) {
   if (!id) return null;
   const users = await readList(USERS_KEY);
   const user = users.find((item) => item.id === id);
-  return user ? { id: user.id, fullName: user.fullName, phone: user.phone, role: 'basic' } : null;
+  return user && user.status !== 'disabled' ? { id: user.id, fullName: user.fullName, phone: user.phone, role: 'basic' } : null;
 }
 
 function clientAddress(req) {
@@ -301,6 +363,7 @@ function makeMuralItem(input) {
 async function handleAdminLogin(req, res, body) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
   const configuredPassword = process.env.BOOK_OFFERS_ADMIN_PASSWORD;
+  const configuredUsername = process.env.BOOK_OFFERS_ADMIN_USERNAME || 'master';
   const sessionSecret = process.env.BOOK_OFFERS_SESSION_SECRET;
   if (!configuredPassword || configuredPassword.length < 16 || !sessionSecret || sessionSecret.length < 32) {
     return send(res, 503, { error: 'A autenticação administrativa ainda não foi configurada.' });
@@ -308,11 +371,16 @@ async function handleAdminLogin(req, res, body) {
   if (!(await rateLimit(req, 'admin-login', 10, 15 * 60))) {
     return send(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' });
   }
+  const suppliedUsername = typeof body?.username === 'string' ? body.username.trim() : '';
   const supplied = typeof body?.password === 'string' ? body.password : '';
+  const expectedUsernameBuffer = Buffer.from(configuredUsername);
+  const suppliedUsernameBuffer = Buffer.from(suppliedUsername);
   const expectedBuffer = Buffer.from(configuredPassword);
   const suppliedBuffer = Buffer.from(supplied);
-  const valid = suppliedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
-  if (!valid) return send(res, 401, { error: 'Senha administrativa inválida.' });
+  const validUsername = suppliedUsernameBuffer.length === expectedUsernameBuffer.length && crypto.timingSafeEqual(suppliedUsernameBuffer, expectedUsernameBuffer);
+  const validPassword = suppliedBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
+  const valid = validUsername && validPassword;
+  if (!valid) return send(res, 401, { error: 'Usuário ou senha administrativa inválidos.' });
   res.setHeader('Set-Cookie', createAdminCookie());
   return send(res, 200, { ok: true });
 }
@@ -353,7 +421,8 @@ async function handleUserRegister(req, res, body) {
     return send(res, 400, { error: 'Confira nome, telefone, senha de pelo menos 12 caracteres e aceite o aviso de contato público.' });
   }
   const { salt, hash } = hashPassword(password);
-  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, consentAt: new Date().toISOString(), createdAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', consentAt: now, createdAt: now };
   const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
   if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
   res.setHeader('Set-Cookie', createUserCookie(user.id));
@@ -369,9 +438,64 @@ async function handleUserLogin(req, res, body) {
   const password = typeof body?.password === 'string' ? body.password : '';
   const users = await readList(USERS_KEY);
   const user = users.find((item) => item.phone === phone);
-  if (!user || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
+  if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
   res.setHeader('Set-Cookie', createUserCookie(user.id));
   return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone } });
+}
+
+function requireAdmin(req, res) {
+  if (!sameOrigin(req)) { send(res, 403, { error: 'Origem inválida.' }); return false; }
+  if (!writesAllowed()) { send(res, 503, { error: 'Administração desativada neste ambiente de prévia.' }); return false; }
+  if (!isAdmin(req)) { send(res, 401, { error: 'Acesso administrativo necessário.' }); return false; }
+  return true;
+}
+
+async function handleAdminUserCreate(req, res, body) {
+  if (!requireAdmin(req, res)) return;
+  if (!(await rateLimit(req, 'admin-user-create', 10, 60 * 60))) return send(res, 429, { error: 'Limite de criação de contas atingido. Tente mais tarde.' });
+  const fullName = cleanText(body?.fullName, 100);
+  const phone = normalizePhone(body?.phone);
+  const password = typeof body?.password === 'string' ? body.password : '';
+  if (fullName.length < 3 || !phone || password.length < 12 || password.length > 128) {
+    return send(res, 400, { error: 'Informe nome, telefone e senha inicial de 12 a 128 caracteres.' });
+  }
+  const { salt, hash } = hashPassword(password);
+  const now = new Date().toISOString();
+  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', consentAt: null, createdAt: now, createdByAdmin: true };
+  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
+  if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  return send(res, 201, { ok: true, user: { id: user.id, fullName, phone, status: 'active', createdAt: now } });
+}
+
+async function handleAdminUserUpdate(req, res, body) {
+  if (!requireAdmin(req, res)) return;
+  const id = cleanText(body?.id, 100);
+  const fullName = cleanText(body?.fullName, 100);
+  const phone = normalizePhone(body?.phone);
+  if (!id || fullName.length < 3 || !phone) return send(res, 400, { error: 'Confira nome e telefone.' });
+  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, id, fullName, phone]));
+  if (result === -2) return send(res, 409, { error: 'Esse telefone já pertence a outra conta.' });
+  if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true });
+}
+
+async function handleAdminUserStatus(req, res, body) {
+  if (!requireAdmin(req, res)) return;
+  const id = cleanText(body?.id, 100);
+  const status = body?.status === 'disabled' ? 'disabled' : body?.status === 'active' ? 'active' : '';
+  if (!id || !status) return send(res, 400, { error: 'Conta ou situação inválida.' });
+  const result = Number(await redisCommand(['EVAL', SET_USER_STATUS, '1', USERS_KEY, id, status, new Date().toISOString()]));
+  if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true, status });
+}
+
+async function handleAdminUserDelete(req, res, body) {
+  if (!requireAdmin(req, res)) return;
+  const id = cleanText(body?.id, 100);
+  if (!id) return send(res, 400, { error: 'Identificador da conta inválido.' });
+  const result = Number(await redisCommand(['EVAL', DELETE_USER_AND_OWN_OFFERS, '2', USERS_KEY, OFFERS_KEY, id]));
+  if (result < 1) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true, deletedOffers: result - 1 });
 }
 
 async function handleOwnOfferStatus(req, res, body, status) {
@@ -428,6 +552,13 @@ module.exports = async function handler(req, res) {
           .map(({ ownerUserId, ...offer }) => offer);
         return send(res, 200, { items });
       }
+      if (type === 'admin-users') {
+        if (!requireAdmin(req, res)) return;
+        const users = await readList(USERS_KEY);
+        return send(res, 200, { items: users.map(({ id, fullName, phone, status, createdAt, updatedAt, createdByAdmin }) => ({
+          id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', createdAt, updatedAt, createdByAdmin: createdByAdmin === true
+        })) });
+      }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
       return send(res, 400, { error: 'Tipo de consulta inválido.' });
     }
@@ -436,6 +567,10 @@ module.exports = async function handler(req, res) {
     if (!body) return send(res, 400, { error: 'Corpo da solicitação inválido.' });
 
     if (req.method === 'POST' && body.action === 'admin-login') return await handleAdminLogin(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-create') return await handleAdminUserCreate(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-update') return await handleAdminUserUpdate(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-status') return await handleAdminUserStatus(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-delete') return await handleAdminUserDelete(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-logout') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
       res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
