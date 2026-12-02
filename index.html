@@ -1151,17 +1151,18 @@
                         </select>
                     </div>
                 </div>
-                <div id="uniform-other-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div id="uniform-other-fields" class="hidden">
                         <label for="uniform-other-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Descreva o outro item</label>
                         <input id="uniform-other-name" maxlength="100" placeholder="Ex.: cinto, boina ou acessório" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
                     </div>
                     <div>
-                        <label for="uniform-gender" class="block text-xs font-bold text-slate-700 uppercase mb-1">Modelo</label>
+                        <label for="uniform-gender" class="block text-xs font-bold text-slate-700 uppercase mb-1">Modelo da peça (opcional)</label>
                         <select id="uniform-gender" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
-                            <option value="">Selecione</option>
+                            <option value="">Selecione se aplicável</option>
                             <option value="Masculino">Masculino</option>
                             <option value="Feminino">Feminino</option>
+                            <option value="Unissex">Unissex</option>
                         </select>
                     </div>
                 </div>
@@ -1423,14 +1424,19 @@
                         ? `${offer.itemName || 'Fardamento'}${offer.size ? ` • ${offer.size}` : ''}${offer.grade ? ` • ${offer.grade}` : ''}`
                         : book ? `${book.title} (${book.grades.join('/')})` : 'Livro do catálogo';
                     const sold = offer.status === 'sold';
+                    const paused = offer.status === 'paused';
                     const completedLabel = isUniform && offer.offerType === 'Doação' ? 'Doado' : isUniform && offer.offerType === 'Compra' ? 'Encontrado' : 'Vendido';
-                    return `<article class="p-4 rounded-2xl border ${sold ? 'border-slate-200 bg-slate-50' : 'border-emerald-200 bg-white'}">
+                    const statusLabel = sold ? completedLabel : paused ? 'Pausado' : 'Ativo';
+                    const canManage = !sold;
+                    return `<article class="p-4 rounded-2xl border ${sold ? 'border-slate-200 bg-slate-50' : paused ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-white'}">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div><span class="text-[11px] font-bold uppercase text-slate-500">${sold ? completedLabel : 'Ativo'} • ${escapeHtml(isUniform && offer.offerType === 'Compra' ? 'Procuro comprar' : offer.offerType)}</span>
+                            <div><span class="text-[11px] font-bold uppercase text-slate-500">${escapeHtml(statusLabel)} • ${escapeHtml(isUniform && offer.offerType === 'Compra' ? 'Procuro comprar' : offer.offerType)}</span>
                                 <h4 class="font-bold text-slate-900 text-sm mt-1">${escapeHtml(title)}</h4>
                                 <p class="text-xs text-slate-600 mt-1">${escapeHtml(offer.price)} • ${escapeHtml(offer.condition)}</p></div>
-                            <div class="flex gap-2">
-                                ${sold ? '' : `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">${isUniform ? 'Marcar resolvido' : 'Marcar vendido'}</button>`}
+                            <div class="flex flex-wrap gap-2">
+                                ${canManage ? `<button type="button" data-edit-own-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold text-xs">Editar</button>` : ''}
+                                ${canManage ? `<button type="button" data-toggle-own-offer="${escapeHtml(offer.id)}" data-next-status="${paused ? 'active' : 'paused'}" class="px-3 py-2 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-bold text-xs">${paused ? 'Reativar' : 'Pausar'}</button>` : ''}
+                                ${canManage ? `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">${isUniform && offer.offerType === 'Doação' ? 'Marcar doado' : isUniform && offer.offerType === 'Compra' ? 'Marcar encontrado' : isUniform ? 'Marcar resolvido' : offer.offerType === 'Doação' ? 'Marcar doado' : offer.offerType === 'Troca' ? 'Marcar concluído' : 'Marcar vendido'}</button>` : ''}
                                 <button type="button" data-hide-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold text-xs">Excluir anúncio</button>
                             </div>
                         </div>
@@ -1438,20 +1444,34 @@
                 }).join('');
                 container.querySelectorAll('[data-sold-offer]').forEach((button) => button.addEventListener('click', () => window.changeOwnOffer(button.dataset.soldOffer, 'sold')));
                 container.querySelectorAll('[data-hide-offer]').forEach((button) => button.addEventListener('click', () => window.changeOwnOffer(button.dataset.hideOffer, 'deleted')));
+                container.querySelectorAll('[data-toggle-own-offer]').forEach((button) => button.addEventListener('click', () => window.changeOwnOffer(button.dataset.toggleOwnOffer, button.dataset.nextStatus)));
+                container.querySelectorAll('[data-edit-own-offer]').forEach((button) => button.addEventListener('click', () => {
+                    const offer = items.find((item) => item.id === button.dataset.editOwnOffer);
+                    if (offer) window.openOwnOfferEditor(offer);
+                }));
             } catch (error) {
                 container.innerHTML = `<p class="p-4 text-sm text-rose-700" role="alert">${escapeHtml(error.message)}</p>`;
             }
         };
 
         window.changeOwnOffer = async function(id, status) {
-            const action = status === 'sold' ? 'offer-sold' : 'offer-delete-own';
-            const question = status === 'sold' ? 'Marcar este anúncio como concluído? Ele sairá da lista pública.' : 'Ocultar seu anúncio? Ele deixará de aparecer para todos.';
+            const actions = { sold: 'offer-sold', deleted: 'offer-delete-own', paused: 'offer-pause', active: 'offer-reactivate' };
+            const messages = {
+                sold: 'Marcar este anúncio como concluído? Ele sairá da lista pública.',
+                deleted: 'Excluir seu anúncio? Ele deixará de aparecer para todos.',
+                paused: 'Pausar este anúncio? Ele ficará oculto até você reativá-lo.',
+                active: 'Reativar este anúncio e voltar a exibi-lo para todos?'
+            };
+            const action = actions[status];
+            if (!action) return;
+            const question = messages[status];
             if (!window.confirm(question)) return;
             try {
                 await portalApi('', { method: 'POST', body: JSON.stringify({ action, id }) });
                 await window.refreshPublicOffers();
                 await window.refreshMyOffers();
-                window.showToast(status === 'sold' ? 'Anúncio marcado como concluído.' : 'Anúncio removido da lista pública.');
+                const confirmations = { sold: 'Anúncio marcado como concluído.', deleted: 'Anúncio excluído da lista pública.', paused: 'Anúncio pausado.', active: 'Anúncio reativado.' };
+                window.showToast(confirmations[status]);
             } catch (error) {
                 window.showToast(error.message);
             }
@@ -1505,7 +1525,9 @@
             try {
                 let result;
                 if (editId) {
-                    result = await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
+                    result = window.ownerOfferEditMode
+                        ? await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'offer-update-own', id: editId, offer }) })
+                        : await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
                 } else {
                     result = await portalApi('', { method: 'POST', body: JSON.stringify({ type: 'offer', offer }) });
                 }
@@ -1521,6 +1543,7 @@
                 window.closeOfferModal();
                 form.reset();
                 document.getElementById('offer-edit-id').value = '';
+                window.ownerOfferEditMode = false;
                 window.toggleOfferPriceField();
                 window.showToast(editId ? 'Anúncio atualizado.' : 'Oferta publicada.');
             } catch (error) {
@@ -1566,15 +1589,14 @@
             const isOther = document.getElementById('uniform-item-type')?.value === 'Outros';
             const otherFields = document.getElementById('uniform-other-fields');
             const otherName = document.getElementById('uniform-other-name');
-            const gender = document.getElementById('uniform-gender');
             otherFields.classList.toggle('hidden', !isOther);
             otherName.required = isOther;
-            gender.required = isOther;
         }
 
-        function openUniformOfferModal(offer = null) {
+        function openUniformOfferModal(offer = null, ownerEdit = false) {
             const form = document.getElementById('uniform-offer-form');
             form.reset();
+            window.ownerOfferEditMode = ownerEdit;
             document.getElementById('uniform-offer-edit-id').value = offer?.id || '';
             document.getElementById('uniform-offer-heading').textContent = offer ? 'Modificar anúncio de fardamento' : 'Anunciar fardamento';
             document.getElementById('uniform-offer-submit').textContent = offer ? 'Salvar alterações' : 'Publicar anúncio';
@@ -1591,8 +1613,8 @@
             document.getElementById('uniform-location').value = offer?.location || '';
             document.getElementById('uniform-parent-name').value = offer?.parentName || window.portalCurrentUser?.fullName || '';
             document.getElementById('uniform-whatsapp').value = offer?.whatsapp || window.portalCurrentUser?.phone || '';
-            document.getElementById('uniform-parent-name').readOnly = !offer && Boolean(window.portalAccountsEnabled);
-            document.getElementById('uniform-whatsapp').readOnly = !offer && Boolean(window.portalAccountsEnabled);
+            document.getElementById('uniform-parent-name').readOnly = Boolean(window.portalAccountsEnabled && (!offer || ownerEdit));
+            document.getElementById('uniform-whatsapp').readOnly = Boolean(window.portalAccountsEnabled && (!offer || ownerEdit));
             document.getElementById('uniform-description').value = offer?.description || '';
             document.getElementById('uniform-notes').value = offer?.notes || '';
             toggleUniformItemFields();
@@ -1602,6 +1624,7 @@
 
         function closeUniformOfferModal() {
             document.getElementById('uniform-offer-modal').classList.add('hidden');
+            window.ownerOfferEditMode = false;
         }
 
         async function handleUniformOfferSubmit(event) {
@@ -1615,7 +1638,7 @@
                 itemType,
                 itemName: itemType === 'Outros' ? document.getElementById('uniform-other-name').value.trim() : itemType,
                 description: document.getElementById('uniform-description').value.trim(),
-                gender: itemType === 'Outros' ? document.getElementById('uniform-gender').value : '',
+                gender: document.getElementById('uniform-gender').value,
                 grade: document.getElementById('uniform-grade').value.trim(),
                 size: document.getElementById('uniform-size').value.trim(),
                 offerType,
@@ -1631,7 +1654,9 @@
             try {
                 let result;
                 if (editId) {
-                    result = await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
+                    result = window.ownerOfferEditMode
+                        ? await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'offer-update-own', id: editId, offer }) })
+                        : await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
                     window.bookOffersData = (window.bookOffersData || []).map(item => item.id === editId ? { ...item, ...offer } : item);
                 } else {
                     result = await portalApi('', { method: 'POST', body: JSON.stringify({ type: 'offer', offer }) });
@@ -1643,6 +1668,7 @@
                 await window.refreshPortalData().catch(() => {});
                 closeUniformOfferModal();
                 form.reset();
+                window.ownerOfferEditMode = false;
                 window.showToast(editId ? 'Anúncio de fardamento atualizado.' : 'Anúncio de fardamento publicado.');
             } catch (error) {
                 window.showToast(error.message);
@@ -2840,7 +2866,7 @@
             const onlyOffers = document.getElementById('filter-only-offers')?.checked || false;
 
             const allOffers = window.bookOffersData || [];
-            const publicOffers = allOffers.filter(offer => (offer.category || 'book') === 'book' && offer.status !== 'sold' && offer.status !== 'deleted');
+            const publicOffers = allOffers.filter(offer => (offer.category || 'book') === 'book' && !['sold', 'deleted', 'paused'].includes(offer.status));
 
             const filteredBooks = OFFICIAL_BOOKS_2027.filter(book => {
                 const matchGrade = selectedBookGrade === 'all' || book.grades.includes(selectedBookGrade);
@@ -2937,7 +2963,7 @@
             const countLabel = document.getElementById('uniform-offers-count');
             if (!grid) return;
             const offers = (window.bookOffersData || []).filter(offer =>
-                offer.category === 'uniform' && offer.status !== 'sold' && offer.status !== 'deleted'
+                offer.category === 'uniform' && !['sold', 'deleted', 'paused'].includes(offer.status)
             );
             if (countLabel) countLabel.textContent = `${offers.length} anúncio(s) ativo(s)`;
             if (!offers.length) {
@@ -2991,6 +3017,7 @@
         }
 
         function openOfferModal() {
+            window.ownerOfferEditMode = false;
             if (window.portalAccountsEnabled && !window.portalCurrentUser) {
                 window.pendingOfferBookId = document.getElementById('offer-book-select')?.value || '';
                 window.openUserAuthModal();
@@ -3010,6 +3037,7 @@
         }
 
         function openOfferModalForBook(bookId) {
+            window.ownerOfferEditMode = false;
             if (window.portalAccountsEnabled && !window.portalCurrentUser) {
                 window.pendingOfferBookId = bookId;
                 window.openUserAuthModal();
@@ -3031,6 +3059,7 @@
 
         function openEditOfferModal(offerId) {
             if (!window.portalAdminAuthenticated) return;
+            window.ownerOfferEditMode = false;
             const allOffers = window.bookOffersData || window.getSavedBookOffers();
             const offer = allOffers.find(o => o.id === offerId);
             if (!offer) return;
@@ -3057,8 +3086,36 @@
             document.getElementById('offer-book-modal').classList.remove('hidden');
         }
 
+        window.openOwnOfferEditor = function(offer) {
+            if (!window.portalCurrentUser || !offer || offer.status === 'sold') return;
+            window.ownerOfferEditMode = true;
+            if (offer.category === 'uniform') {
+                openUniformOfferModal(offer, true);
+                return;
+            }
+            populateOfferBookSelect();
+            const form = document.getElementById('offer-book-form');
+            form.reset();
+            document.getElementById('offer-edit-id').value = offer.id;
+            document.getElementById('offer-book-select').value = offer.bookId;
+            document.getElementById('offer-type').value = offer.offerType;
+            document.getElementById('offer-price').value = ['Gratuito', 'A combinar (Troca)', 'A combinar'].includes(offer.price) ? '' : (offer.price || '');
+            document.getElementById('offer-condition').value = offer.condition || 'Seminovo (Ótimo estado)';
+            document.getElementById('offer-location').value = offer.location || '';
+            document.getElementById('offer-parent-name').value = window.portalCurrentUser.fullName || '';
+            document.getElementById('offer-parent-name').readOnly = true;
+            document.getElementById('offer-whatsapp').value = window.portalCurrentUser.phone || '';
+            document.getElementById('offer-whatsapp').readOnly = true;
+            document.getElementById('offer-notes').value = offer.notes || '';
+            document.getElementById('offer-modal-heading').textContent = 'Editar meu anúncio de livro';
+            document.getElementById('offer-submit-btn').textContent = 'Salvar alterações';
+            toggleOfferPriceField();
+            document.getElementById('offer-book-modal').classList.remove('hidden');
+        };
+
         function closeOfferModal() {
             document.getElementById('offer-book-modal').classList.add('hidden');
+            window.ownerOfferEditMode = false;
         }
 
         function requestDeleteBookOffer(offerId, bookId) {
@@ -3189,7 +3246,7 @@
             };
 
             const allOffers = window.bookOffersData || [];
-            const offers = allOffers.filter(o => o.bookId === bookId && o.status !== 'sold' && o.status !== 'deleted');
+            const offers = allOffers.filter(o => o.bookId === bookId && !['sold', 'deleted', 'paused'].includes(o.status));
             const listEl = document.getElementById('view-offers-list');
 
             if (offers.length === 0) {

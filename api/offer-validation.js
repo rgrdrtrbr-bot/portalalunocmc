@@ -43,7 +43,7 @@ function makeOffer(input = {}) {
 
   const allowedTypes = isUniform ? ['Venda', 'Compra', 'Doação'] : ['Venda', 'Troca', 'Doação'];
   if (isUniform && (!UNIFORM_TYPES.includes(offer.itemType) || !offer.itemName || !offer.description || !UNIFORM_SIZES.includes(offer.size))) return null;
-  if (isUniform && offer.itemType === 'Outros' && !['Masculino', 'Feminino'].includes(offer.gender)) return null;
+  if (isUniform && offer.gender && !['Masculino', 'Feminino', 'Unissex'].includes(offer.gender)) return null;
   if (!isUniform && !offer.bookId) return null;
   if (!allowedTypes.includes(offer.offerType) || !offer.condition || !offer.location || !offer.parentName) return null;
   if (offer.whatsapp.length < 10 || offer.whatsapp.length > 15) return null;
