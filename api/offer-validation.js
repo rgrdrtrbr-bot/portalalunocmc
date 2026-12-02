@@ -2,17 +2,32 @@ function cleanText(value, maxLength) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
+const UNIFORM_TYPES = [
+  'Calça garança', 'Calça caqui', 'Camisa caqui', 'Gala', 'Blusa', 'Calção', 'Suéter',
+  'Blusão', 'Casaco', 'Coturno', 'Tênis preto', 'Bota de cavalaria', 'Mochila preta', 'Outros'
+];
+const UNIFORM_SIZES = ['PP', 'P', 'M', 'G', 'GG', '34', '36', '38', '40', '42', '44', '46', '48', '50', 'Único'];
+
 function makeOffer(input = {}) {
   const category = cleanText(input.category, 20) || 'book';
   const isUniform = category === 'uniform';
   const offerType = cleanText(input.offerType, 20);
   if (!['book', 'uniform'].includes(category)) return null;
 
+  const givenItemName = cleanText(input.itemName, 100);
+  const givenItemType = cleanText(input.itemType, 50);
+  const itemType = isUniform
+    ? (givenItemType || (UNIFORM_TYPES.includes(givenItemName) ? givenItemName : 'Outros'))
+    : '';
+
   const offer = {
     category,
     ...(isUniform
       ? {
-          itemName: cleanText(input.itemName, 100),
+          itemType,
+          itemName: itemType === 'Outros' ? givenItemName : itemType,
+          description: cleanText(input.description, 500),
+          gender: cleanText(input.gender, 20),
           grade: cleanText(input.grade, 30),
           size: cleanText(input.size, 40)
         }
@@ -27,7 +42,9 @@ function makeOffer(input = {}) {
   };
 
   const allowedTypes = isUniform ? ['Venda', 'Compra', 'Doação'] : ['Venda', 'Troca', 'Doação'];
-  if (isUniform ? !offer.itemName || !offer.size : !offer.bookId) return null;
+  if (isUniform && (!UNIFORM_TYPES.includes(offer.itemType) || !offer.itemName || !offer.description || !UNIFORM_SIZES.includes(offer.size))) return null;
+  if (isUniform && offer.itemType === 'Outros' && !['Masculino', 'Feminino'].includes(offer.gender)) return null;
+  if (!isUniform && !offer.bookId) return null;
   if (!allowedTypes.includes(offer.offerType) || !offer.condition || !offer.location || !offer.parentName) return null;
   if (offer.whatsapp.length < 10 || offer.whatsapp.length > 15) return null;
   if (offer.offerType === 'Doação') offer.price = 'Gratuito';

@@ -1123,8 +1123,37 @@
                         </select>
                     </div>
                     <div>
-                        <label for="uniform-item-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Peça do uniforme</label>
-                        <input id="uniform-item-name" required maxlength="100" placeholder="Ex.: calça da farda diária, boina, coturno" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                        <label for="uniform-item-type" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tipo de peça</label>
+                        <select id="uniform-item-type" required onchange="toggleUniformItemFields()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                            <option value="Calça garança">Calça garança</option>
+                            <option value="Calça caqui">Calça caqui</option>
+                            <option value="Camisa caqui">Camisa caqui</option>
+                            <option value="Gala">Gala</option>
+                            <option value="Blusa">Blusa</option>
+                            <option value="Calção">Calção</option>
+                            <option value="Suéter">Suéter</option>
+                            <option value="Blusão">Blusão</option>
+                            <option value="Casaco">Casaco</option>
+                            <option value="Coturno">Coturno</option>
+                            <option value="Tênis preto">Tênis preto</option>
+                            <option value="Bota de cavalaria">Bota de cavalaria</option>
+                            <option value="Mochila preta">Mochila preta</option>
+                            <option value="Outros">Outros</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="uniform-other-fields" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="uniform-other-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Descreva o outro item</label>
+                        <input id="uniform-other-name" maxlength="100" placeholder="Ex.: cinto, boina ou acessório" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                    <div>
+                        <label for="uniform-gender" class="block text-xs font-bold text-slate-700 uppercase mb-1">Modelo</label>
+                        <select id="uniform-gender" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                            <option value="">Selecione</option>
+                            <option value="Masculino">Masculino</option>
+                            <option value="Feminino">Feminino</option>
+                        </select>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1133,8 +1162,14 @@
                         <input id="uniform-grade" maxlength="30" placeholder="Ex.: 6º ano ou qualquer série" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
                     </div>
                     <div>
-                        <label for="uniform-size" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tamanho / medida</label>
-                        <input id="uniform-size" required maxlength="40" placeholder="Ex.: camisa 14, coturno 38, cintura 72 cm" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                        <label for="uniform-size" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tamanho</label>
+                        <select id="uniform-size" required class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                            <option value="">Selecione</option>
+                            <option value="PP">PP</option><option value="P">P</option><option value="M">M</option><option value="G">G</option><option value="GG">GG</option>
+                            <option value="34">34</option><option value="36">36</option><option value="38">38</option><option value="40">40</option><option value="42">42</option>
+                            <option value="44">44</option><option value="46">46</option><option value="48">48</option><option value="50">50</option>
+                            <option value="Único">Único / sem tamanho</option>
+                        </select>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1165,6 +1200,10 @@
                         <label for="uniform-whatsapp" class="block text-xs font-bold text-slate-700 uppercase mb-1">WhatsApp com DDD</label>
                         <input id="uniform-whatsapp" type="tel" required maxlength="20" placeholder="Ex.: 41999998888" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
                     </div>
+                </div>
+                <div>
+                    <label for="uniform-description" class="block text-xs font-bold text-slate-700 uppercase mb-1">Descrição</label>
+                    <textarea id="uniform-description" required rows="3" maxlength="500" placeholder="Descreva detalhes da peça, por exemplo, cor, modelo, medidas ou estado de conservação." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800"></textarea>
                 </div>
                 <div>
                     <label for="uniform-notes" class="block text-xs font-bold text-slate-700 uppercase mb-1">Detalhes adicionais (opcional)</label>
@@ -1514,6 +1553,16 @@
             }
         }
 
+        function toggleUniformItemFields() {
+            const isOther = document.getElementById('uniform-item-type')?.value === 'Outros';
+            const otherFields = document.getElementById('uniform-other-fields');
+            const otherName = document.getElementById('uniform-other-name');
+            const gender = document.getElementById('uniform-gender');
+            otherFields.classList.toggle('hidden', !isOther);
+            otherName.required = isOther;
+            gender.required = isOther;
+        }
+
         function openUniformOfferModal(offer = null) {
             const form = document.getElementById('uniform-offer-form');
             form.reset();
@@ -1521,7 +1570,11 @@
             document.getElementById('uniform-offer-heading').textContent = offer ? 'Modificar anúncio de fardamento' : 'Anunciar fardamento';
             document.getElementById('uniform-offer-submit').textContent = offer ? 'Salvar alterações' : 'Publicar anúncio';
             document.getElementById('uniform-offer-type').value = offer?.offerType || 'Venda';
-            document.getElementById('uniform-item-name').value = offer?.itemName || '';
+            const knownUniformTypes = Array.from(document.getElementById('uniform-item-type').options).map(option => option.value);
+            const itemType = offer?.itemType || (knownUniformTypes.includes(offer?.itemName) ? offer.itemName : 'Outros');
+            document.getElementById('uniform-item-type').value = itemType;
+            document.getElementById('uniform-other-name').value = itemType === 'Outros' ? (offer?.itemName || '') : '';
+            document.getElementById('uniform-gender').value = offer?.gender || '';
             document.getElementById('uniform-grade').value = offer?.grade || '';
             document.getElementById('uniform-size').value = offer?.size || '';
             document.getElementById('uniform-condition').value = offer?.condition || (offer?.offerType === 'Compra' ? 'Qualquer estado' : 'Seminovo (ótimo estado)');
@@ -1531,7 +1584,9 @@
             document.getElementById('uniform-whatsapp').value = offer?.whatsapp || window.portalCurrentUser?.phone || '';
             document.getElementById('uniform-parent-name').readOnly = !offer && Boolean(window.portalAccountsEnabled);
             document.getElementById('uniform-whatsapp').readOnly = !offer && Boolean(window.portalAccountsEnabled);
+            document.getElementById('uniform-description').value = offer?.description || '';
             document.getElementById('uniform-notes').value = offer?.notes || '';
+            toggleUniformItemFields();
             toggleUniformPriceField();
             document.getElementById('uniform-offer-modal').classList.remove('hidden');
         }
@@ -1545,9 +1600,13 @@
             const form = event.currentTarget;
             const editId = document.getElementById('uniform-offer-edit-id').value;
             const offerType = document.getElementById('uniform-offer-type').value;
+            const itemType = document.getElementById('uniform-item-type').value;
             const offer = {
                 category: 'uniform',
-                itemName: document.getElementById('uniform-item-name').value.trim(),
+                itemType,
+                itemName: itemType === 'Outros' ? document.getElementById('uniform-other-name').value.trim() : itemType,
+                description: document.getElementById('uniform-description').value.trim(),
+                gender: itemType === 'Outros' ? document.getElementById('uniform-gender').value : '',
                 grade: document.getElementById('uniform-grade').value.trim(),
                 size: document.getElementById('uniform-size').value.trim(),
                 offerType,
@@ -2886,21 +2945,23 @@
                 const badge = offer.offerType === 'Doação' ? 'bg-blue-100 text-cmcBlue'
                     : isSeeking ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800';
                 const actionLabel = isSeeking ? 'Procuro comprar' : offer.offerType;
-                const title = escapeHtml(offer.itemName || 'Fardamento');
+                const title = escapeHtml(offer.itemName || offer.itemType || 'Fardamento');
                 const size = escapeHtml(offer.size || 'Tamanho não informado');
                 const grade = offer.grade ? `<span class="text-xs text-slate-500">• ${escapeHtml(offer.grade)}</span>` : '';
+                const gender = offer.gender ? `<span class="text-xs text-slate-500">• ${escapeHtml(offer.gender)}</span>` : '';
                 const phone = String(offer.whatsapp || '').replace(/\D/g, '');
                 const message = encodeURIComponent(`Olá ${offer.parentName || ''}! Vi seu anúncio de fardamento (${offer.itemName || ''}) no portal da comunidade CMC. Ainda está disponível?`);
                 return `
                     <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
                         <div class="space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-xs font-extrabold px-2.5 py-1 rounded-md ${badge}">${actionLabel}</span>
+                                <span class="text-xs font-extrabold px-2.5 py-1 rounded-md ${badge}">${escapeHtml(actionLabel)}</span>
                                 <span class="text-sm font-extrabold text-slate-900">${escapeHtml(offer.price || 'A combinar')}</span>
                             </div>
                             <h3 class="text-lg font-extrabold text-slate-900">${title}</h3>
-                            <p class="text-sm text-slate-700"><strong>Tamanho:</strong> ${size} ${grade}</p>
+                            <p class="text-sm text-slate-700"><strong>Tamanho:</strong> ${size} ${grade} ${gender}</p>
                             <p class="text-xs text-slate-600"><strong>${isSeeking ? 'Preferência' : 'Conservação'}:</strong> ${escapeHtml(offer.condition || 'Não informada')}</p>
+                            ${offer.description ? `<p class="text-sm text-slate-600">${escapeHtml(offer.description)}</p>` : ''}
                             <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-cmcRed mr-1" aria-hidden="true"></i>${escapeHtml(offer.location || 'Região não informada')}</p>
                             <p class="text-xs font-semibold text-slate-700">${escapeHtml(offer.parentName || 'Família CMC')}</p>
                             ${offer.notes ? `<p class="text-xs text-slate-500">${escapeHtml(offer.notes)}</p>` : ''}
@@ -3052,9 +3113,10 @@
                 return `
                     <div class="p-4 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-1">
-                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${isUniform ? 'FARDAMENTO • ' : 'LIVRO • '}${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
+                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${isUniform ? `FARDAMENTO • ${escapeHtml(off.itemType || '')} • ` : 'LIVRO • '}${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
                             <h5 class="font-bold text-slate-900 text-sm">${escapeHtml(bookTitle)}</h5>
                             <p class="text-xs text-slate-600">Responsável: <strong>${escapeHtml(off.parentName)}</strong> • WhatsApp: ${escapeHtml(off.whatsapp)} • ${escapeHtml(off.location)}</p>
+                            ${off.description ? `<p class="text-xs text-slate-600">${escapeHtml(off.description)}</p>` : ''}
                             ${off.notes ? `<p class="text-xs text-slate-500">${escapeHtml(off.notes)}</p>` : ''}
                         </div>
                         <div class="flex items-center gap-2 flex-shrink-0">
