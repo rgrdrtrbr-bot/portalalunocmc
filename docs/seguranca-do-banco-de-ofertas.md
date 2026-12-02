@@ -38,6 +38,8 @@ configurá-los. Não reutilize o token antigo.
 - Operações de alteração nos arrays JSON são executadas com scripts Lua no Redis,
   evitando a sequência de leitura e gravação concorrente que podia perder ofertas.
 - O formato e as chaves existentes dos anúncios e do mural são preservados.
+- O balcão de fardamentos reutiliza a chave atual `cmc_portal_2027_book_offers`, diferenciando os registros pelo campo `category: "uniform"`; registros antigos sem categoria continuam tratados como livros. Não há migração nem criação de novas chaves Redis.
+- Anúncios de fardamentos aceitam os tipos `Venda`, `Compra` e `Doação`; o servidor valida os campos e mantém a mesma proteção de sessão e propriedade dos demais anúncios. Os dados de contato exibidos publicamente seguem o consentimento exigido no fluxo de contas.
 - Pré-visualizações Vercel são somente leitura por padrão. Escritas fora de
   produção exigem `BOOK_OFFERS_NONPRODUCTION_WRITES=true` e devem usar banco de
   teste isolado.

@@ -75,6 +75,10 @@
                         <i class="fa-solid fa-book"></i>
                         <span>Livros 2027</span>
                     </a>
+                    <a href="#fardamentos" class="text-cmcRed hover:text-cmcBlue font-extrabold transition-colors flex items-center gap-1.5">
+                        <i class="fa-solid fa-shirt"></i>
+                        <span>Fardamentos</span>
+                    </a>
                     <a href="#servicos-guia" class="hover:text-cmcBlue transition-colors">Guia & Dicas</a>
                     <a href="#series" class="hover:text-cmcBlue transition-colors">Séries & Cias</a>
                     <a href="#mural" class="hover:text-cmcBlue transition-colors">Mural & QDT</a>
@@ -99,6 +103,7 @@
             <a href="#inicio" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Início</a>
             <a href="#sobre" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">A Parceria</a>
             <a href="#livros-2027" onclick="toggleMobileMenu()" class="block font-extrabold text-cmcRed hover:text-cmcBlue">Livros Didáticos & Desapego 2027</a>
+            <a href="#fardamentos" onclick="toggleMobileMenu()" class="block font-extrabold text-cmcRed hover:text-cmcBlue">Fardamentos CMC</a>
             <a href="#servicos-guia" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Guia & Dicas</a>
             <a href="#series" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Séries & Companhias</a>
             <a href="#mural" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Mural & QDT</a>
@@ -430,6 +435,27 @@
 
             <!-- Grid de Livros -->
             <div id="books-catalog-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+    </section>
+
+    <!-- BALCÃO DE FARDAMENTOS -->
+    <section id="fardamentos" class="py-16 bg-white border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+                <div class="max-w-3xl">
+                    <span class="text-cmcGreen font-extrabold text-xs uppercase tracking-widest bg-emerald-50 px-3.5 py-1.5 rounded-md">Balcão da Comunidade CMC</span>
+                    <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mt-3">Fardamentos: compra, venda e doação</h2>
+                    <p class="text-slate-600 mt-3">Encontre ou anuncie peças do uniforme. A negociação é feita diretamente entre as famílias pelo WhatsApp.</p>
+                </div>
+                <button type="button" onclick="startUniformOfferFlow()" class="shrink-0 bg-cmcBlue hover:bg-slate-800 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-md transition-all">
+                    <i class="fa-solid fa-shirt mr-2 text-cmcGold"></i>Anunciar fardamento
+                </button>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <p id="uniform-offers-count" class="text-xs font-bold text-slate-500">Carregando anúncios...</p>
+                <p class="text-xs text-slate-500">Confira tamanho, conservação e local de retirada antes de combinar.</p>
+            </div>
+            <div id="uniform-offers-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" aria-live="polite"></div>
         </div>
     </section>
 
@@ -1076,6 +1102,82 @@
         </div>
     </div>
 
+    <!-- MODAL: ANÚNCIO DE FARDAMENTO -->
+    <div id="uniform-offer-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
+            <button type="button" onclick="closeUniformOfferModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-700 text-xl font-bold" aria-label="Fechar">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Balcão de Fardamentos CMC</span>
+            <h3 id="uniform-offer-heading" class="text-2xl font-extrabold text-slate-900 mt-3 mb-1">Anunciar fardamento</h3>
+            <p class="text-xs text-slate-500 mb-5">Publique uma peça ou informe que está procurando. Nome e WhatsApp ficam visíveis para facilitar o contato entre as famílias.</p>
+            <form id="uniform-offer-form" onsubmit="handleUniformOfferSubmit(event)" class="space-y-4">
+                <input type="hidden" id="uniform-offer-edit-id" value="">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="uniform-offer-type" class="block text-xs font-bold text-slate-700 uppercase mb-1">O que você deseja?</label>
+                        <select id="uniform-offer-type" onchange="toggleUniformPriceField()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                            <option value="Venda">Vender</option>
+                            <option value="Compra">Procuro comprar</option>
+                            <option value="Doação">Doar</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="uniform-item-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Peça do uniforme</label>
+                        <input id="uniform-item-name" required maxlength="100" placeholder="Ex.: calça da farda diária, boina, coturno" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="uniform-grade" class="block text-xs font-bold text-slate-700 uppercase mb-1">Série (opcional)</label>
+                        <input id="uniform-grade" maxlength="30" placeholder="Ex.: 6º ano ou qualquer série" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                    <div>
+                        <label for="uniform-size" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tamanho / medida</label>
+                        <input id="uniform-size" required maxlength="40" placeholder="Ex.: camisa 14, coturno 38, cintura 72 cm" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="uniform-condition" class="block text-xs font-bold text-slate-700 uppercase mb-1">Conservação / preferência</label>
+                        <select id="uniform-condition" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                            <option value="Seminovo (ótimo estado)">Seminovo (ótimo estado)</option>
+                            <option value="Usado (marcas leves)">Usado (marcas leves)</option>
+                            <option value="Novo (sem uso)">Novo (sem uso)</option>
+                            <option value="Qualquer estado">Qualquer estado</option>
+                        </select>
+                    </div>
+                    <div id="uniform-price-wrapper">
+                        <label for="uniform-price" id="uniform-price-label" class="block text-xs font-bold text-slate-700 uppercase mb-1">Valor (opcional)</label>
+                        <input id="uniform-price" maxlength="60" placeholder="Ex.: R$ 80,00" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                </div>
+                <div>
+                    <label for="uniform-location" class="block text-xs font-bold text-slate-700 uppercase mb-1">Região / bairro em Curitiba</label>
+                    <input id="uniform-location" required maxlength="120" placeholder="Ex.: Tarumã / Cabral" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="uniform-parent-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Seu nome</label>
+                        <input id="uniform-parent-name" required maxlength="100" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                    <div>
+                        <label for="uniform-whatsapp" class="block text-xs font-bold text-slate-700 uppercase mb-1">WhatsApp com DDD</label>
+                        <input id="uniform-whatsapp" type="tel" required maxlength="20" placeholder="Ex.: 41999998888" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
+                    </div>
+                </div>
+                <div>
+                    <label for="uniform-notes" class="block text-xs font-bold text-slate-700 uppercase mb-1">Detalhes adicionais (opcional)</label>
+                    <textarea id="uniform-notes" rows="2" maxlength="300" placeholder="Informe detalhes úteis, sem incluir endereço residencial." class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800"></textarea>
+                </div>
+                <div class="pt-2 flex gap-3">
+                    <button type="button" onclick="closeUniformOfferModal()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-bold text-xs">Cancelar</button>
+                    <button id="uniform-offer-submit" type="submit" class="w-2/3 bg-cmcBlue hover:bg-slate-800 text-white py-3 rounded-xl font-bold text-xs">Publicar anúncio</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- SERVER-SIDE PERSISTENCE: credentials stay in Vercel environment variables -->
     <script>
         const PORTAL_DATA_API = '/api/portal-data';
@@ -1113,6 +1215,7 @@
             localStorage.setItem('cmc_mural_items_2027', JSON.stringify(muralItems));
             window.renderMuralData(muralItems);
             window.renderBooksCatalog();
+            window.renderUniformOffers();
             if (!document.getElementById('manage-offers-modal').classList.contains('hidden')) {
                 window.updateBookAdminPanel();
             }
@@ -1133,6 +1236,7 @@
                 localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
                 window.updatePortalAccountUI();
                 window.renderBooksCatalog();
+                window.renderUniformOffers();
                 if (window.openOffersBookId && !document.getElementById('view-offers-modal').classList.contains('hidden')) {
                     window.openViewOffersModal(window.openOffersBookId);
                 }
@@ -1183,7 +1287,7 @@
             document.getElementById('user-password').setAttribute('autocomplete', registering ? 'new-password' : 'current-password');
             document.getElementById('user-password').setAttribute('minlength', registering ? '12' : '1');
             document.getElementById('user-auth-heading').textContent = registering ? 'Criar conta' : 'Acesse sua conta';
-            document.getElementById('user-auth-description').textContent = registering ? 'Informe apenas nome, telefone e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros.';
+            document.getElementById('user-auth-description').textContent = registering ? 'Informe apenas nome, telefone e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros e fardamentos.';
             document.getElementById('user-auth-submit').textContent = registering ? 'Criar conta' : 'Entrar';
             document.getElementById('user-auth-toggle').textContent = registering ? 'Já tenho uma conta' : 'Ainda não tenho conta';
             document.getElementById('user-auth-status').classList.add('hidden');
@@ -1212,7 +1316,10 @@
                 document.getElementById('user-password').value = '';
                 window.closeUserAuthModal();
                 await window.refreshPortalData();
-                if (window.pendingOfferBookId === '__any__') {
+                if (window.pendingOfferBookId === '__uniform__') {
+                    window.pendingOfferBookId = '';
+                    window.openUniformOfferModal();
+                } else if (window.pendingOfferBookId === '__any__') {
                     window.pendingOfferBookId = '';
                     window.openOfferModal();
                 } else if (window.pendingOfferBookId) {
@@ -1263,15 +1370,19 @@
                 }
                 container.innerHTML = items.map((offer) => {
                     const book = OFFICIAL_BOOKS_2027.find((item) => item.id === offer.bookId);
-                    const title = book ? `${book.title} (${book.grades.join('/')})` : 'Livro do catálogo';
+                    const isUniform = offer.category === 'uniform';
+                    const title = isUniform
+                        ? `${offer.itemName || 'Fardamento'}${offer.size ? ` • ${offer.size}` : ''}${offer.grade ? ` • ${offer.grade}` : ''}`
+                        : book ? `${book.title} (${book.grades.join('/')})` : 'Livro do catálogo';
                     const sold = offer.status === 'sold';
+                    const completedLabel = isUniform && offer.offerType === 'Doação' ? 'Doado' : isUniform && offer.offerType === 'Compra' ? 'Encontrado' : 'Vendido';
                     return `<article class="p-4 rounded-2xl border ${sold ? 'border-slate-200 bg-slate-50' : 'border-emerald-200 bg-white'}">
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div><span class="text-[11px] font-bold uppercase text-slate-500">${sold ? 'Vendido' : 'Disponível'} • ${escapeHtml(offer.offerType)}</span>
+                            <div><span class="text-[11px] font-bold uppercase text-slate-500">${sold ? completedLabel : 'Ativo'} • ${escapeHtml(isUniform && offer.offerType === 'Compra' ? 'Procuro comprar' : offer.offerType)}</span>
                                 <h4 class="font-bold text-slate-900 text-sm mt-1">${escapeHtml(title)}</h4>
                                 <p class="text-xs text-slate-600 mt-1">${escapeHtml(offer.price)} • ${escapeHtml(offer.condition)}</p></div>
                             <div class="flex gap-2">
-                                ${sold ? '' : `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">Marcar vendido</button>`}
+                                ${sold ? '' : `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">${isUniform ? 'Marcar resolvido' : 'Marcar vendido'}</button>`}
                                 <button type="button" data-hide-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold text-xs">Excluir anúncio</button>
                             </div>
                         </div>
@@ -1286,13 +1397,13 @@
 
         window.changeOwnOffer = async function(id, status) {
             const action = status === 'sold' ? 'offer-sold' : 'offer-delete-own';
-            const question = status === 'sold' ? 'Marcar este livro como vendido? Ele sairá da lista pública.' : 'Ocultar seu anúncio? Ele deixará de aparecer para todos.';
+            const question = status === 'sold' ? 'Marcar este anúncio como concluído? Ele sairá da lista pública.' : 'Ocultar seu anúncio? Ele deixará de aparecer para todos.';
             if (!window.confirm(question)) return;
             try {
                 await portalApi('', { method: 'POST', body: JSON.stringify({ action, id }) });
                 await window.refreshPublicOffers();
                 await window.refreshMyOffers();
-                window.showToast(status === 'sold' ? 'Anúncio marcado como vendido.' : 'Anúncio removido da lista pública.');
+                window.showToast(status === 'sold' ? 'Anúncio marcado como concluído.' : 'Anúncio removido da lista pública.');
             } catch (error) {
                 window.showToast(error.message);
             }
@@ -1370,6 +1481,107 @@
                 submit.disabled = false;
             }
         };
+
+        function startUniformOfferFlow() {
+            if (window.portalAccountsEnabled && !window.portalCurrentUser) {
+                window.pendingOfferBookId = '__uniform__';
+                window.openUserAuthModal();
+                return;
+            }
+            window.openUniformOfferModal();
+        }
+
+        function toggleUniformPriceField() {
+            const type = document.getElementById('uniform-offer-type')?.value;
+            const price = document.getElementById('uniform-price');
+            const label = document.getElementById('uniform-price-label');
+            const conditionLabel = document.querySelector('label[for="uniform-condition"]');
+            const condition = document.getElementById('uniform-condition');
+            if (type === 'Doação') {
+                price.value = '';
+                price.disabled = true;
+                label.textContent = 'Valor';
+                conditionLabel.textContent = 'Conservação';
+            } else if (type === 'Compra') {
+                price.disabled = false;
+                label.textContent = 'Orçamento (opcional)';
+                conditionLabel.textContent = 'Preferência de conservação';
+                if (condition.value === 'Seminovo (ótimo estado)') condition.value = 'Qualquer estado';
+            } else {
+                price.disabled = false;
+                label.textContent = 'Valor (opcional)';
+                conditionLabel.textContent = 'Conservação';
+            }
+        }
+
+        function openUniformOfferModal(offer = null) {
+            const form = document.getElementById('uniform-offer-form');
+            form.reset();
+            document.getElementById('uniform-offer-edit-id').value = offer?.id || '';
+            document.getElementById('uniform-offer-heading').textContent = offer ? 'Modificar anúncio de fardamento' : 'Anunciar fardamento';
+            document.getElementById('uniform-offer-submit').textContent = offer ? 'Salvar alterações' : 'Publicar anúncio';
+            document.getElementById('uniform-offer-type').value = offer?.offerType || 'Venda';
+            document.getElementById('uniform-item-name').value = offer?.itemName || '';
+            document.getElementById('uniform-grade').value = offer?.grade || '';
+            document.getElementById('uniform-size').value = offer?.size || '';
+            document.getElementById('uniform-condition').value = offer?.condition || (offer?.offerType === 'Compra' ? 'Qualquer estado' : 'Seminovo (ótimo estado)');
+            document.getElementById('uniform-price').value = offer?.price === 'Gratuito' || offer?.price === 'A combinar' ? '' : (offer?.price || '');
+            document.getElementById('uniform-location').value = offer?.location || '';
+            document.getElementById('uniform-parent-name').value = offer?.parentName || window.portalCurrentUser?.fullName || '';
+            document.getElementById('uniform-whatsapp').value = offer?.whatsapp || window.portalCurrentUser?.phone || '';
+            document.getElementById('uniform-parent-name').readOnly = !offer && Boolean(window.portalAccountsEnabled);
+            document.getElementById('uniform-whatsapp').readOnly = !offer && Boolean(window.portalAccountsEnabled);
+            document.getElementById('uniform-notes').value = offer?.notes || '';
+            toggleUniformPriceField();
+            document.getElementById('uniform-offer-modal').classList.remove('hidden');
+        }
+
+        function closeUniformOfferModal() {
+            document.getElementById('uniform-offer-modal').classList.add('hidden');
+        }
+
+        async function handleUniformOfferSubmit(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const editId = document.getElementById('uniform-offer-edit-id').value;
+            const offerType = document.getElementById('uniform-offer-type').value;
+            const offer = {
+                category: 'uniform',
+                itemName: document.getElementById('uniform-item-name').value.trim(),
+                grade: document.getElementById('uniform-grade').value.trim(),
+                size: document.getElementById('uniform-size').value.trim(),
+                offerType,
+                price: offerType === 'Doação' ? 'Gratuito' : document.getElementById('uniform-price').value.trim(),
+                condition: document.getElementById('uniform-condition').value,
+                location: document.getElementById('uniform-location').value.trim(),
+                parentName: document.getElementById('uniform-parent-name').value.trim(),
+                whatsapp: document.getElementById('uniform-whatsapp').value.replace(/\D/g, ''),
+                notes: document.getElementById('uniform-notes').value.trim()
+            };
+            const submit = document.getElementById('uniform-offer-submit');
+            submit.disabled = true;
+            try {
+                let result;
+                if (editId) {
+                    result = await portalApi(`?id=${encodeURIComponent(editId)}`, { method: 'PUT', body: JSON.stringify({ offer }) });
+                    window.bookOffersData = (window.bookOffersData || []).map(item => item.id === editId ? { ...item, ...offer } : item);
+                } else {
+                    result = await portalApi('', { method: 'POST', body: JSON.stringify({ type: 'offer', offer }) });
+                    if (result.offer) window.bookOffersData = [result.offer, ...(window.bookOffersData || [])];
+                }
+                localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData || []));
+                window.renderBooksCatalog();
+                window.renderUniformOffers();
+                await window.refreshPortalData().catch(() => {});
+                closeUniformOfferModal();
+                form.reset();
+                window.showToast(editId ? 'Anúncio de fardamento atualizado.' : 'Anúncio de fardamento publicado.');
+            } catch (error) {
+                window.showToast(error.message);
+            } finally {
+                submit.disabled = false;
+            }
+        }
 
         window.executeDeleteBookOffer = async function(offerId, bookId) {
             try {
@@ -1627,6 +1839,7 @@
             window.renderMuralData(muralItems);
             window.bookOffersData = [];
             window.renderBooksCatalog();
+            window.renderUniformOffers();
         };
 
         window.renderMuralData = function(items) {
@@ -2559,7 +2772,7 @@
             const onlyOffers = document.getElementById('filter-only-offers')?.checked || false;
 
             const allOffers = window.bookOffersData || [];
-            const publicOffers = allOffers.filter(offer => offer.status !== 'sold' && offer.status !== 'deleted');
+            const publicOffers = allOffers.filter(offer => (offer.category || 'book') === 'book' && offer.status !== 'sold' && offer.status !== 'deleted');
 
             const filteredBooks = OFFICIAL_BOOKS_2027.filter(book => {
                 const matchGrade = selectedBookGrade === 'all' || book.grades.includes(selectedBookGrade);
@@ -2651,6 +2864,54 @@
             }).join('');
         };
 
+        window.renderUniformOffers = function() {
+            const grid = document.getElementById('uniform-offers-grid');
+            const countLabel = document.getElementById('uniform-offers-count');
+            if (!grid) return;
+            const offers = (window.bookOffersData || []).filter(offer =>
+                offer.category === 'uniform' && offer.status !== 'sold' && offer.status !== 'deleted'
+            );
+            if (countLabel) countLabel.textContent = `${offers.length} anúncio(s) ativo(s)`;
+            if (!offers.length) {
+                grid.innerHTML = `
+                    <div class="col-span-full bg-slate-50 p-8 rounded-2xl border border-slate-200 text-center space-y-2">
+                        <i class="fa-solid fa-shirt text-3xl text-slate-300" aria-hidden="true"></i>
+                        <h3 class="font-bold text-slate-800">Ainda não há fardamentos anunciados</h3>
+                        <p class="text-sm text-slate-600">Seja o primeiro a anunciar uma peça para vender, procurar ou doar.</p>
+                    </div>`;
+                return;
+            }
+            grid.innerHTML = offers.map(offer => {
+                const isSeeking = offer.offerType === 'Compra';
+                const badge = offer.offerType === 'Doação' ? 'bg-blue-100 text-cmcBlue'
+                    : isSeeking ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800';
+                const actionLabel = isSeeking ? 'Procuro comprar' : offer.offerType;
+                const title = escapeHtml(offer.itemName || 'Fardamento');
+                const size = escapeHtml(offer.size || 'Tamanho não informado');
+                const grade = offer.grade ? `<span class="text-xs text-slate-500">• ${escapeHtml(offer.grade)}</span>` : '';
+                const phone = String(offer.whatsapp || '').replace(/\D/g, '');
+                const message = encodeURIComponent(`Olá ${offer.parentName || ''}! Vi seu anúncio de fardamento (${offer.itemName || ''}) no portal da comunidade CMC. Ainda está disponível?`);
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-xs font-extrabold px-2.5 py-1 rounded-md ${badge}">${actionLabel}</span>
+                                <span class="text-sm font-extrabold text-slate-900">${escapeHtml(offer.price || 'A combinar')}</span>
+                            </div>
+                            <h3 class="text-lg font-extrabold text-slate-900">${title}</h3>
+                            <p class="text-sm text-slate-700"><strong>Tamanho:</strong> ${size} ${grade}</p>
+                            <p class="text-xs text-slate-600"><strong>${isSeeking ? 'Preferência' : 'Conservação'}:</strong> ${escapeHtml(offer.condition || 'Não informada')}</p>
+                            <p class="text-xs text-slate-600"><i class="fa-solid fa-location-dot text-cmcRed mr-1" aria-hidden="true"></i>${escapeHtml(offer.location || 'Região não informada')}</p>
+                            <p class="text-xs font-semibold text-slate-700">${escapeHtml(offer.parentName || 'Família CMC')}</p>
+                            ${offer.notes ? `<p class="text-xs text-slate-500">${escapeHtml(offer.notes)}</p>` : ''}
+                        </div>
+                        <a href="https://wa.me/55${phone}?text=${message}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-3 rounded-xl font-bold text-sm">
+                            <i class="fa-brands fa-whatsapp" aria-hidden="true"></i><span>Conversar pelo WhatsApp</span>
+                        </a>
+                    </article>`;
+            }).join('');
+        };
+
         function populateOfferBookSelect() {
             const select = document.getElementById('offer-book-select');
             if (!select) return;
@@ -2703,6 +2964,11 @@
             const allOffers = window.bookOffersData || window.getSavedBookOffers();
             const offer = allOffers.find(o => o.id === offerId);
             if (!offer) return;
+
+            if (offer.category === 'uniform') {
+                openUniformOfferModal(offer);
+                return;
+            }
 
             populateOfferBookSelect();
             document.getElementById('offer-edit-id').value = offer.id;
@@ -2771,7 +3037,7 @@
                 container.innerHTML = `
                     <div class="p-8 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
                         <p class="font-bold text-slate-800 text-sm">Nenhum anúncio salvo no banco de dados ainda.</p>
-                        <p class="text-xs text-slate-500">Clique em "Oferecer Livro" para cadastrar o primeiro exemplar.</p>
+                        <p class="text-xs text-slate-500">Use o balcão de livros ou de fardamentos para cadastrar o primeiro anúncio.</p>
                     </div>
                 `;
                 return;
@@ -2779,11 +3045,14 @@
 
             container.innerHTML = allOffers.map(off => {
                 const book = OFFICIAL_BOOKS_2027.find(b => b.id === off.bookId);
-                const bookTitle = book ? `${book.title} (${book.grades.join('/')})` : 'Livro do Catálogo 2027';
+                const isUniform = off.category === 'uniform';
+                const bookTitle = isUniform
+                    ? `${off.itemName || 'Fardamento'}${off.size ? ` • ${off.size}` : ''}${off.grade ? ` • ${off.grade}` : ''}`
+                    : book ? `${book.title} (${book.grades.join('/')})` : 'Livro do Catálogo 2027';
                 return `
                     <div class="p-4 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-1">
-                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
+                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${isUniform ? 'FARDAMENTO • ' : 'LIVRO • '}${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
                             <h5 class="font-bold text-slate-900 text-sm">${escapeHtml(bookTitle)}</h5>
                             <p class="text-xs text-slate-600">Responsável: <strong>${escapeHtml(off.parentName)}</strong> • WhatsApp: ${escapeHtml(off.whatsapp)} • ${escapeHtml(off.location)}</p>
                             ${off.notes ? `<p class="text-xs text-slate-500">${escapeHtml(off.notes)}</p>` : ''}
