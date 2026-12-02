@@ -4,7 +4,8 @@ function cleanText(value, maxLength) {
 
 const UNIFORM_TYPES = [
   'Calça garança', 'Culote garança', 'Saia garança', 'Calça caqui', 'Saia caqui', 'Camisa caqui', 'Gala', 'Blusa', 'Calção', 'Suéter',
-  'Blusão', 'Casaco', 'Coturno', 'Coturno Cavalaria Masculino', 'Coturno Cavalaria Feminino', 'Tênis preto', 'Bota de cavalaria', 'Boina', 'Mochila preta', 'Outros'
+  'Blusão', 'Casaco', 'Coturno', 'Coturno Cavalaria Masculino', 'Coturno Cavalaria Feminino', 'Tênis preto', 'Sapato masculino', 'Sapato feminino',
+  'Bota de cavalaria', 'Boina', 'Mochila preta', 'Camiseta de educação física', 'Abrigo de educação física', 'Abrigo de frio', 'Cinto com fivela', 'Luvas brancas', 'Outros'
 ];
 const UNIFORM_SIZES = ['PP', 'P', 'M', 'G', 'GG', '34', '36', '38', '40', '42', '44', '46', '48', '50', 'Único'];
 const BERET_SIZES = ['54', '55', '56', '57', '58', '59', '60'];
