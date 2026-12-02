@@ -1139,8 +1139,11 @@
                             <option value="Blusão">Blusão</option>
                             <option value="Casaco">Casaco</option>
                             <option value="Coturno">Coturno</option>
+                            <option value="Coturno Cavalaria Masculino">Coturno Cavalaria Masculino</option>
+                            <option value="Coturno Cavalaria Feminino">Coturno Cavalaria Feminino</option>
                             <option value="Tênis preto">Tênis preto</option>
                             <option value="Bota de cavalaria">Bota de cavalaria</option>
+                            <option value="Boina">Boina</option>
                             <option value="Mochila preta">Mochila preta</option>
                             <option value="Outros">Outros</option>
                         </select>
@@ -1581,11 +1584,23 @@
         }
 
         function toggleUniformItemFields() {
-            const isOther = document.getElementById('uniform-item-type')?.value === 'Outros';
+            const itemType = document.getElementById('uniform-item-type')?.value;
+            const isOther = itemType === 'Outros';
             const otherFields = document.getElementById('uniform-other-fields');
             const otherName = document.getElementById('uniform-other-name');
+            const sizeSelect = document.getElementById('uniform-size');
+            const sizeLabel = document.querySelector('label[for="uniform-size"]');
+            const previousSize = sizeSelect.value;
+            const beretSizes = ['54', '55', '56', '57', '58', '59', '60'];
+            const standardSizes = ['PP', 'P', 'M', 'G', 'GG', '34', '36', '38', '40', '42', '44', '46', '48', '50', 'Único'];
+            const availableSizes = itemType === 'Boina' ? beretSizes : standardSizes;
             otherFields.classList.toggle('hidden', !isOther);
             otherName.required = isOther;
+            sizeLabel.textContent = itemType === 'Boina' ? 'Numeração da boina' : 'Tamanho';
+            sizeSelect.innerHTML = '<option value="">Selecione</option>' + availableSizes.map(size =>
+                `<option value="${size}">${size === 'Único' ? 'Único / sem tamanho' : size}</option>`
+            ).join('');
+            sizeSelect.value = availableSizes.includes(previousSize) ? previousSize : '';
         }
 
         function openUniformOfferModal(offer = null, ownerEdit = false) {
@@ -1599,6 +1614,7 @@
             const knownUniformTypes = Array.from(document.getElementById('uniform-item-type').options).map(option => option.value);
             const itemType = offer?.itemType || (knownUniformTypes.includes(offer?.itemName) ? offer.itemName : 'Outros');
             document.getElementById('uniform-item-type').value = itemType;
+            toggleUniformItemFields();
             document.getElementById('uniform-other-name').value = itemType === 'Outros' ? (offer?.itemName || '') : '';
             document.getElementById('uniform-gender').value = offer?.gender || '';
             document.getElementById('uniform-grade').value = offer?.grade || '';
@@ -1612,7 +1628,6 @@
             document.getElementById('uniform-whatsapp').readOnly = Boolean(window.portalAccountsEnabled && (!offer || ownerEdit));
             document.getElementById('uniform-description').value = offer?.description || '';
             document.getElementById('uniform-notes').value = offer?.notes || '';
-            toggleUniformItemFields();
             toggleUniformPriceField();
             document.getElementById('uniform-offer-modal').classList.remove('hidden');
         }
