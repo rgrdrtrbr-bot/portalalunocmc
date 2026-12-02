@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 620" role="img" aria-labelledby="title desc">
+  <title id="title">Portal Aluno CMC</title>
+  <desc id="desc">Marca com uma coruja azul sobre um livro aberto.</desc>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- Abstract owl head, intentionally distinct from any school seal. -->
+    <path d="M239 79 272 112Q360 66 448 112L481 79 474 173Q468 239 360 276 252 239 246 173Z" fill="#042652"/>
+    <path d="M269 163Q269 122 313 122 344 122 360 152 376 122 407 122 451 122 451 163 451 211 360 247 269 211 269 163Z" fill="#F8FBFF"/>
+    <ellipse cx="320" cy="170" rx="25" ry="31" fill="#67D5E4"/>
+    <ellipse cx="400" cy="170" rx="25" ry="31" fill="#67D5E4"/>
+    <circle cx="326" cy="176" r="9" fill="#042652"/>
+    <circle cx="394" cy="176" r="9" fill="#042652"/>
+    <path d="m360 187 20 22-20 21-20-21Z" fill="#E5C211"/>
+    <!-- Open book: two blue pages and a clear center fold. -->
+    <path d="M360 323Q287 267 200 285L208 390Q292 375 360 426Z" fill="#0A6DAF" stroke="#042652" stroke-width="12"/>
+    <path d="M360 323Q433 267 520 285L512 390Q428 375 360 426Z" fill="#A5E1ED" stroke="#042652" stroke-width="12"/>
+    <path d="M230 315Q286 307 328 331M224 351Q278 344 328 365M490 315Q434 307 392 331M496 351Q442 344 392 365" fill="none" stroke="#FFFFFF" stroke-width="10"/>
+    <path d="M360 321V416" stroke="#E5C211" stroke-width="10"/>
+    <path d="M215 383v25q8-7 16 0v-27" fill="#E31D22"/>
+    <path d="M489 381v27q8-7 16 0v-25" fill="#038E4C"/>
+  </g>
+  <text x="360" y="500" text-anchor="middle" fill="#042652" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="800" letter-spacing="2">PORTAL ALUNO</text>
+  <text x="360" y="566" text-anchor="middle" fill="#0A6DAF" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="800" letter-spacing="12">CMC</text>
+  <path d="M253 590h72" stroke="#038E4C" stroke-width="7" stroke-linecap="round"/>
+  <path d="M330 590h60" stroke="#E5C211" stroke-width="7" stroke-linecap="round"/>
+  <path d="M395 590h72" stroke="#E31D22" stroke-width="7" stroke-linecap="round"/>
+</svg>
