@@ -142,10 +142,16 @@
                     </p>
 
                     <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 pt-2">
-                        <a href="#livros-2027" class="w-full sm:w-auto bg-cmcBlue hover:bg-slate-800 text-white px-7 py-4 rounded-xl font-bold shadow-lg shadow-cmcBlue/25 transition-all text-center flex items-center justify-center space-x-2">
-                            <i class="fa-solid fa-book-open text-cmcGold"></i>
-                            <span>Lista de Livros & Desapego 2027</span>
-                        </a>
+                        <div class="w-full sm:w-auto flex flex-col items-stretch gap-3">
+                            <a href="#livros-2027" class="w-full sm:w-auto bg-cmcBlue hover:bg-slate-800 text-white px-7 py-4 rounded-xl font-bold shadow-lg shadow-cmcBlue/25 transition-all text-center flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-book-open text-cmcGold"></i>
+                                <span>Lista de Livros & Desapego 2027</span>
+                            </a>
+                            <a href="#fardamentos" class="w-full sm:w-auto bg-white hover:bg-slate-50 text-cmcBlue border border-cmcBlue/30 px-7 py-3.5 rounded-xl font-bold shadow-sm transition-all text-center flex items-center justify-center space-x-2">
+                                <i class="fa-solid fa-shirt text-cmcRed"></i>
+                                <span>Balcão de Fardamentos CMC</span>
+                            </a>
+                        </div>
                         <a href="#contato" class="w-full sm:w-auto bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-7 py-4 rounded-xl font-bold shadow-sm transition-all text-center flex items-center justify-center space-x-2">
                             <i class="fa-brands fa-whatsapp text-emerald-600 text-xl"></i>
                             <span>Falar com as Companhias</span>
@@ -1126,7 +1132,10 @@
                         <label for="uniform-item-type" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tipo de peça</label>
                         <select id="uniform-item-type" required onchange="toggleUniformItemFields()" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-3 text-sm font-semibold text-slate-800">
                             <option value="Calça garança">Calça garança</option>
+                            <option value="Culote garança">Culote garança</option>
+                            <option value="Saia garança">Saia garança</option>
                             <option value="Calça caqui">Calça caqui</option>
+                            <option value="Saia caqui">Saia caqui</option>
                             <option value="Camisa caqui">Camisa caqui</option>
                             <option value="Gala">Gala</option>
                             <option value="Blusa">Blusa</option>
