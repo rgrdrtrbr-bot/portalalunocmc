@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { makeOffer } = require('./offer-validation');
 
 const OFFERS_KEY = 'cmc_portal_2027_book_offers';
 const MURAL_KEY = 'cmc_portal_2027_mural_items';
@@ -327,26 +328,6 @@ async function readList(key) {
 
 function cleanText(value, maxLength) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
-}
-
-function makeOffer(input) {
-  const offerType = cleanText(input.offerType, 20);
-  const offer = {
-    bookId: cleanText(input.bookId, 100),
-    offerType,
-    price: cleanText(input.price, 60),
-    condition: cleanText(input.condition, 80),
-    location: cleanText(input.location, 120),
-    parentName: cleanText(input.parentName, 100),
-    whatsapp: cleanText(input.whatsapp, 15).replace(/\D/g, ''),
-    notes: cleanText(input.notes, 300)
-  };
-  if (!offer.bookId || !['Venda', 'Troca', 'Doação'].includes(offer.offerType)) return null;
-  if (!offer.condition || !offer.location || !offer.parentName) return null;
-  if (offer.whatsapp.length < 10 || offer.whatsapp.length > 15) return null;
-  if (offer.offerType === 'Doação') offer.price = 'Gratuito';
-  else if (!offer.price) offer.price = offer.offerType === 'Troca' ? 'A combinar (Troca)' : 'A combinar';
-  return offer;
 }
 
 function makeMuralItem(input) {
