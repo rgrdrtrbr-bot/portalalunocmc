@@ -42,6 +42,28 @@ end
 return 0
 `;
 
+const UPDATE_OWN_OFFER = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local items = cjson.decode(raw)
+for i, item in ipairs(items) do
+  if tostring(item.id) == ARGV[1] and tostring(item.ownerUserId or '') == ARGV[2] then
+    if item.status == 'sold' or item.status == 'deleted' then return 2 end
+    local replacement = cjson.decode(ARGV[3])
+    replacement.id = item.id
+    replacement.ownerUserId = item.ownerUserId
+    replacement.createdAt = item.createdAt
+    replacement.updatedAt = ARGV[4]
+    replacement.status = item.status
+    replacement.soldAt = item.soldAt
+    items[i] = replacement
+    redis.call('SET', KEYS[1], cjson.encode(items))
+    return 1
+  end
+end
+return 0
+`;
+
 const REGISTER_USER = `
 local raw = redis.call('GET', KEYS[1])
 local users = raw and cjson.decode(raw) or {}
@@ -123,9 +145,13 @@ for i, item in ipairs(items) do
   if tostring(item.id) == ARGV[1] and tostring(item.ownerUserId or '') == ARGV[2] then
     if item.status == 'deleted' then return 0 end
     if ARGV[3] == 'sold' and item.status == 'sold' then return 2 end
+    if ARGV[3] == 'paused' and item.status ~= 'active' then return 0 end
+    if ARGV[3] == 'active' and item.status ~= 'paused' then return 0 end
+    if ARGV[3] ~= 'sold' and ARGV[3] ~= 'deleted' and ARGV[3] ~= 'paused' and ARGV[3] ~= 'active' then return 0 end
     item.status = ARGV[3]
     item.updatedAt = ARGV[4]
     if ARGV[3] == 'sold' then item.soldAt = ARGV[4] end
+    if ARGV[3] == 'active' then item.soldAt = nil end
     items[i] = item
     redis.call('SET', KEYS[1], cjson.encode(items))
     return 1
@@ -489,8 +515,23 @@ async function handleOwnOfferStatus(req, res, body, status) {
   if (!id) return send(res, 400, { error: 'Identificador do anúncio inválido.' });
   const updatedAt = new Date().toISOString();
   const result = Number(await redisCommand(['EVAL', CHANGE_OWN_OFFER_STATUS, '1', OFFERS_KEY, id, user.id, status, updatedAt]));
-  if (result !== 1) return send(res, result === 2 ? 409 : 404, { error: result === 2 ? 'Este anúncio já foi marcado como vendido.' : 'Anúncio não encontrado ou não pertence à sua conta.' });
+  if (result !== 1) return send(res, result === 2 ? 409 : 404, { error: result === 2 ? 'Este anúncio já foi marcado como vendido.' : 'Ação indisponível: confira o status do anúncio.' });
   return send(res, 200, { ok: true, status });
+}
+
+async function handleOwnOfferUpdate(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'O gerenciamento está desativado neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O gerenciamento de anúncios por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  const user = await findCurrentUser(req);
+  if (!user) return send(res, 401, { error: 'Entre na sua conta para editar seus anúncios.' });
+  const id = cleanText(body?.id, 100);
+  const offer = makeOffer({ ...(body?.offer || {}), parentName: user.fullName, whatsapp: user.phone });
+  if (!id || !offer) return send(res, 400, { error: 'Confira os dados do anúncio.' });
+  const updatedAt = new Date().toISOString();
+  const result = Number(await redisCommand(['EVAL', UPDATE_OWN_OFFER, '1', OFFERS_KEY, id, user.id, JSON.stringify(offer), updatedAt]));
+  if (result !== 1) return send(res, result === 2 ? 409 : 404, { error: result === 2 ? 'Anúncios concluídos não podem ser editados.' : 'Anúncio não encontrado ou não pertence à sua conta.' });
+  return send(res, 200, { ok: true });
 }
 
 async function handleMuralCreate(req, res, body) {
@@ -515,7 +556,7 @@ module.exports = async function handler(req, res) {
         const admin = isAdmin(req);
         const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
         const allOffers = await readList(OFFERS_KEY);
-        const visibleOffers = allOffers.filter((offer) => offer.status !== 'sold' && offer.status !== 'deleted');
+        const visibleOffers = allOffers.filter((offer) => !['sold', 'deleted', 'paused'].includes(offer.status));
         const items = admin ? allOffers : visibleOffers;
         return send(res, 200, {
           items: items.map(({ ownerUserId, ...offer }) => offer),
@@ -566,6 +607,9 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'POST' && body.action === 'offer-sold') return await handleOwnOfferStatus(req, res, body, 'sold');
     if (req.method === 'POST' && body.action === 'offer-delete-own') return await handleOwnOfferStatus(req, res, body, 'deleted');
+    if (req.method === 'POST' && body.action === 'offer-pause') return await handleOwnOfferStatus(req, res, body, 'paused');
+    if (req.method === 'POST' && body.action === 'offer-reactivate') return await handleOwnOfferStatus(req, res, body, 'active');
+    if (req.method === 'POST' && body.action === 'offer-update-own') return await handleOwnOfferUpdate(req, res, body);
     if (req.method === 'POST' && body.type === 'offer') return await handleCreate(req, res, body.offer);
     if (req.method === 'POST' && body.type === 'mural') return await handleMuralCreate(req, res, body.item);
 
