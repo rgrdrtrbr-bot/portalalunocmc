@@ -937,7 +937,7 @@
             </button>
             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Área do anunciante</span>
             <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-3 mb-2">Meus anúncios</h3>
-            <p class="text-xs text-slate-600 mb-5">Ao marcar como vendido, o anúncio deixa de aparecer para os demais. Excluir remove a exibição do portal.</p>
+            <p class="text-xs text-slate-600 mb-5">Você pode editar, pausar, reativar ou excluir seus anúncios. As alterações pedem duas confirmações.</p>
             <div id="my-offers-list" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
         </div>
     </div>
@@ -1024,7 +1024,7 @@
             </button>
             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Banco de Dados • CRUD Completo</span>
             <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">Gerenciar Anúncios de Livros Cadastrados</h3>
-            <p class="text-xs text-slate-500 mb-5">A consulta é pública. A edição e a exclusão exigem autenticação administrativa.</p>
+            <p class="text-xs text-slate-500 mb-5">A edição, pausa, reativação e exclusão exigem acesso de administrador.</p>
 
             <div id="book-admin-login" class="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <form onsubmit="submitBookAdminLogin(event)" class="space-y-3">
@@ -1038,7 +1038,7 @@
             </div>
             <div id="book-admin-content" class="hidden">
                 <div class="mb-4 flex items-center justify-between gap-3">
-                    <p class="text-xs font-semibold text-emerald-800">Sessão master ativa neste navegador.</p>
+                    <p id="book-admin-session-label" class="text-xs font-semibold text-emerald-800">Sessão administrativa ativa neste navegador.</p>
                     <button type="button" onclick="logoutBookAdmin()" class="text-xs font-bold text-slate-600 underline">Sair</button>
                 </div>
                 <div class="mb-4 flex gap-2">
@@ -1064,7 +1064,7 @@
                             <button type="submit" class="shrink-0 rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white">Criar conta básica</button>
                         </div>
                     </form>
-                    <p class="text-xs text-slate-500">Contas criadas aqui recebem apenas acesso básico. A exclusão permanente também remove os anúncios daquela conta.</p>
+                    <p class="text-xs text-slate-500">Novas contas começam com acesso básico. Para delegar: crie a conta do responsável e, na lista, escolha “Delegar como administrador”. Só o master pode conceder ou revogar esse perfil.</p>
                     <div id="admin-users-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
                 </div>
             </div>
@@ -1078,7 +1078,7 @@
                 <i class="fa-solid fa-trash-can"></i>
             </div>
             <h4 class="text-lg font-extrabold text-slate-900">Excluir Anúncio?</h4>
-            <p class="text-xs text-slate-600">Esta ação removerá o cadastro deste livro permanentemente do banco de dados.</p>
+            <p class="text-xs text-slate-600">Esta ação removerá este anúncio permanentemente do banco de dados.</p>
             <div class="flex space-x-3 pt-2">
                 <button type="button" onclick="closeConfirmDeleteModal()" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 rounded-xl font-bold text-xs">Cancelar</button>
                 <button type="button" id="btn-confirm-delete-action" class="w-1/2 bg-cmcRed hover:bg-red-700 text-white py-3 rounded-xl font-bold text-xs shadow-md">Sim, Excluir</button>
@@ -1231,6 +1231,7 @@
     <script>
         const PORTAL_DATA_API = '/api/portal-data';
         window.portalAdminAuthenticated = false;
+        window.portalMasterAdmin = false;
         window.portalCurrentUser = null;
         window.portalAccountsEnabled = false;
         window.pendingOfferBookId = '';
@@ -1254,6 +1255,7 @@
             ]);
             window.bookOffersData = Array.isArray(offersResult.items) ? offersResult.items : [];
             window.portalAdminAuthenticated = offersResult.isAdmin === true;
+            window.portalMasterAdmin = offersResult.isMasterAdmin === true;
             window.portalCurrentUser = offersResult.currentUser || null;
             window.portalAccountsEnabled = offersResult.accountsEnabled === true;
             localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
@@ -1281,6 +1283,7 @@
                 window.bookOffersData = Array.isArray(result.items) ? result.items : [];
                 window.portalCurrentUser = result.currentUser || null;
                 window.portalAdminAuthenticated = result.isAdmin === true;
+                window.portalMasterAdmin = result.isMasterAdmin === true;
                 window.portalAccountsEnabled = result.accountsEnabled === true;
                 localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
                 window.updatePortalAccountUI();
@@ -1464,8 +1467,13 @@
             };
             const action = actions[status];
             if (!action) return;
-            const question = messages[status];
-            if (!window.confirm(question)) return;
+            const secondMessages = {
+                sold: 'Confirme novamente: marcar este anúncio como concluído?',
+                deleted: 'Confirme novamente: excluir seu anúncio da lista pública?',
+                paused: 'Confirme novamente: pausar este anúncio?',
+                active: 'Confirme novamente: reativar este anúncio?'
+            };
+            if (!window.confirmOfferChangeTwice(messages[status], secondMessages[status])) return;
             try {
                 await portalApi('', { method: 'POST', body: JSON.stringify({ action, id }) });
                 await window.refreshPublicOffers();
@@ -1520,6 +1528,7 @@
                 whatsapp: document.getElementById('offer-whatsapp').value.replace(/\D/g, ''),
                 notes: document.getElementById('offer-notes').value.trim()
             };
+            if (editId && !window.confirmOfferChangeTwice('Salvar as alterações deste anúncio de livro?', 'Confirme novamente: salvar as alterações neste anúncio de livro?')) return;
             const submit = document.getElementById('offer-submit-btn');
             submit.disabled = true;
             try {
@@ -1649,6 +1658,7 @@
                 whatsapp: document.getElementById('uniform-whatsapp').value.replace(/\D/g, ''),
                 notes: document.getElementById('uniform-notes').value.trim()
             };
+            if (editId && !window.confirmOfferChangeTwice('Salvar as alterações deste anúncio de fardamento?', 'Confirme novamente: salvar as alterações neste anúncio de fardamento?')) return;
             const submit = document.getElementById('uniform-offer-submit');
             submit.disabled = true;
             try {
@@ -1678,6 +1688,10 @@
         }
 
         window.executeDeleteBookOffer = async function(offerId, bookId) {
+            if (!window.confirm('Confirmação final: excluir permanentemente este anúncio? Esta ação não poderá ser desfeita.')) {
+                window.closeConfirmDeleteModal();
+                return;
+            }
             try {
                 await portalApi(`?id=${encodeURIComponent(offerId)}`, { method: 'DELETE', body: JSON.stringify({}) });
                 window.bookOffersData = (window.bookOffersData || []).filter(item => item.id !== offerId);
@@ -1738,6 +1752,7 @@
             list.innerHTML = '<p class="py-4 text-center text-xs text-slate-500">Carregando contas…</p>';
             try {
                 const result = await portalApi('?type=admin-users');
+                window.portalMasterAdmin = result.isMasterAdmin === true;
                 const users = Array.isArray(result.items) ? result.items : [];
                 if (!users.length) {
                     list.innerHTML = '<p class="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">Nenhuma conta cadastrada.</p>';
@@ -1745,10 +1760,11 @@
                 }
                 list.innerHTML = users.map(user => {
                     const disabled = user.status === 'disabled';
+                    const isDelegatedAdmin = user.role === 'admin';
                     const created = user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '—';
                     return `<article class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                         <div class="flex items-center justify-between gap-2">
-                            <p class="text-xs font-bold text-slate-800">${escapeHtml(disabled ? 'Desativada' : 'Ativa')} · criada em ${escapeHtml(created)}</p>
+                            <p class="text-xs font-bold text-slate-800">${escapeHtml(disabled ? 'Desativada' : 'Ativa')} · ${escapeHtml(isDelegatedAdmin ? 'Administrador delegado' : 'Conta básica')} · criada em ${escapeHtml(created)}</p>
                             ${user.createdByAdmin ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Criada pelo master</span>' : ''}
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1762,12 +1778,14 @@
                         <div class="flex flex-wrap gap-2">
                             <button type="button" data-admin-user-update="${escapeHtml(user.id)}" class="rounded-lg bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-800">Salvar dados</button>
                             <button type="button" data-admin-user-status="${escapeHtml(user.id)}" data-next-status="${disabled ? 'active' : 'disabled'}" class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">${disabled ? 'Reativar conta' : 'Desativar conta'}</button>
+                            ${window.portalMasterAdmin ? `<button type="button" data-admin-user-role="${escapeHtml(user.id)}" data-next-role="${isDelegatedAdmin ? 'basic' : 'admin'}" class="rounded-lg bg-violet-50 px-3 py-2 text-[11px] font-bold text-violet-900">${isDelegatedAdmin ? 'Revogar administração' : 'Delegar como administrador'}</button>` : ''}
                             <button type="button" data-admin-user-delete="${escapeHtml(user.id)}" data-admin-user-name-label="${escapeHtml(user.fullName)}" class="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-bold text-red-800">Excluir conta e anúncios</button>
                         </div>
                     </article>`;
                 }).join('');
                 list.querySelectorAll('[data-admin-user-update]').forEach(button => button.addEventListener('click', () => window.updateAdminUser(button.dataset.adminUserUpdate)));
                 list.querySelectorAll('[data-admin-user-status]').forEach(button => button.addEventListener('click', () => window.setAdminUserStatus(button.dataset.adminUserStatus, button.dataset.nextStatus)));
+                list.querySelectorAll('[data-admin-user-role]').forEach(button => button.addEventListener('click', () => window.setAdminUserRole(button.dataset.adminUserRole, button.dataset.nextRole)));
                 list.querySelectorAll('[data-admin-user-delete]').forEach(button => button.addEventListener('click', () => window.deleteAdminUser(button.dataset.adminUserDelete, button.dataset.adminUserNameLabel)));
                 if (status) status.textContent = `${users.length} conta(s)`;
             } catch (error) {
@@ -1819,6 +1837,18 @@
             } catch (error) { window.showToast(error.message); }
         };
 
+        window.setAdminUserRole = async function(id, role) {
+            if (!window.portalMasterAdmin) return;
+            const action = role === 'admin' ? 'Delegar acesso administrativo para esta conta' : 'Revogar o acesso administrativo desta conta';
+            if (!window.confirmOfferChangeTwice(`${action}?`, `Confirmação final: ${action.toLocaleLowerCase('pt-BR')} esta conta?`)) return;
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-role', id, role }) });
+                window.showToast(role === 'admin' ? 'Acesso administrativo delegado.' : 'Acesso administrativo revogado.');
+                await window.loadAdminUsers();
+                await window.refreshPortalData();
+            } catch (error) { window.showToast(error.message); }
+        };
+
         window.deleteAdminUser = async function(id, name) {
             if (!window.confirm(`Excluir permanentemente a conta de ${name} e todos os anúncios associados? Esta ação não pode ser desfeita.`)) return;
             if (!window.confirm('Confirme novamente: remover a conta e seus anúncios do banco de dados?')) return;
@@ -1832,9 +1862,13 @@
 
         window.logoutBookAdmin = async function() {
             try {
-                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-logout' }) });
+                const logoutActions = [portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-logout' }) })];
+                if (window.portalCurrentUser) logoutActions.push(portalApi('', { method: 'POST', body: JSON.stringify({ action: 'user-logout' }) }));
+                await Promise.all(logoutActions);
                 window.portalAdminAuthenticated = false;
-                window.updateBookAdminPanel();
+                window.portalMasterAdmin = false;
+                window.portalCurrentUser = null;
+                await window.refreshPortalData();
             } catch (error) {
                 window.showToast('Não foi possível encerrar a sessão administrativa.');
             }
@@ -1869,6 +1903,11 @@
             toast.append(icon, label);
             document.body.appendChild(toast);
             setTimeout(() => toast.remove(), 3800);
+        };
+
+        window.confirmOfferChangeTwice = function(firstMessage, secondMessage) {
+            if (!window.confirm(firstMessage)) return false;
+            return window.confirm(secondMessage);
         };
 
         window.getDefaultMuralSeed = function() {
@@ -3173,13 +3212,17 @@
             container.innerHTML = allOffers.map(off => {
                 const book = OFFICIAL_BOOKS_2027.find(b => b.id === off.bookId);
                 const isUniform = off.category === 'uniform';
+                const paused = off.status === 'paused';
+                const sold = off.status === 'sold';
+                const deleted = off.status === 'deleted';
+                const statusLabel = paused ? 'PAUSADO' : sold ? 'CONCLUÍDO' : deleted ? 'EXCLUÍDO PELO DONO' : 'ATIVO';
                 const bookTitle = isUniform
                     ? `${off.itemName || 'Fardamento'}${off.size ? ` • ${off.size}` : ''}${off.grade ? ` • ${off.grade}` : ''}`
                     : book ? `${book.title} (${book.grades.join('/')})` : 'Livro do Catálogo 2027';
                 return `
                     <div class="p-4 rounded-2xl bg-surfaceLight border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-1">
-                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${isUniform ? `FARDAMENTO • ${escapeHtml(off.itemType || '')} • ` : 'LIVRO • '}${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
+                            <span class="text-[11px] font-extrabold text-cmcBlue uppercase">${escapeHtml(statusLabel)} • ${isUniform ? `FARDAMENTO • ${escapeHtml(off.itemType || '')} • ` : 'LIVRO • '}${escapeHtml(off.offerType)} • ${escapeHtml(off.price)}</span>
                             <h5 class="font-bold text-slate-900 text-sm">${escapeHtml(bookTitle)}</h5>
                             <p class="text-xs text-slate-600">Responsável: <strong>${escapeHtml(off.parentName)}</strong> • WhatsApp: ${escapeHtml(off.whatsapp)} • ${escapeHtml(off.location)}</p>
                             ${off.description ? `<p class="text-xs text-slate-600">${escapeHtml(off.description)}</p>` : ''}
@@ -3190,6 +3233,7 @@
                                 <i class="fa-solid fa-pen"></i>
                                 <span>Modificar</span>
                             </button>
+                            ${!sold && !deleted ? `<button type="button" data-admin-offer-status="${escapeHtml(off.id)}" data-next-status="${paused ? 'active' : 'paused'}" class="px-3.5 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold text-xs">${paused ? 'Reativar' : 'Pausar'}</button>` : ''}
                             <button type="button" data-delete-offer="${escapeHtml(off.id)}" class="px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-cmcRed border border-red-200 font-bold text-xs flex items-center space-x-1.5 transition-all">
                                 <i class="fa-solid fa-trash-can"></i>
                                 <span>Excluir</span>
@@ -3202,6 +3246,9 @@
             container.querySelectorAll('[data-edit-offer]').forEach(button => {
                 button.addEventListener('click', () => openEditOfferModal(button.dataset.editOffer));
             });
+            container.querySelectorAll('[data-admin-offer-status]').forEach(button => {
+                button.addEventListener('click', () => window.changeAdminOfferStatus(button.dataset.adminOfferStatus, button.dataset.nextStatus));
+            });
             container.querySelectorAll('[data-delete-offer]').forEach(button => {
                 button.addEventListener('click', () => {
                     const offer = allOffers.find(item => item.id === button.dataset.deleteOffer);
@@ -3210,11 +3257,28 @@
             });
         }
 
+        window.changeAdminOfferStatus = async function(id, status) {
+            if (!window.portalAdminAuthenticated || !['active', 'paused'].includes(status)) return;
+            const messages = status === 'paused'
+                ? ['Pausar este anúncio?', 'Confirme novamente: pausar este anúncio?']
+                : ['Reativar este anúncio?', 'Confirme novamente: reativar este anúncio?'];
+            if (!window.confirmOfferChangeTwice(messages[0], messages[1])) return;
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-offer-status', id, status }) });
+                await window.refreshPortalData();
+                window.showToast(status === 'paused' ? 'Anúncio pausado.' : 'Anúncio reativado.');
+            } catch (error) { window.showToast(error.message); }
+        };
+
         window.updateBookAdminPanel = function() {
             const authenticated = window.portalAdminAuthenticated === true;
             document.getElementById('book-admin-login').classList.toggle('hidden', authenticated);
             document.getElementById('book-admin-content').classList.toggle('hidden', !authenticated);
-            if (authenticated) renderManageAllOffersList();
+            if (authenticated) {
+                const sessionLabel = document.getElementById('book-admin-session-label');
+                if (sessionLabel) sessionLabel.textContent = window.portalMasterAdmin ? 'Sessão master ativa neste navegador.' : 'Sessão de administrador delegado ativa neste navegador.';
+                renderManageAllOffersList();
+            }
         };
 
         function closeOfferModal() {

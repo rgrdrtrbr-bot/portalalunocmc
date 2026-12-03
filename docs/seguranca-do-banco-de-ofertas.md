@@ -28,10 +28,14 @@ configurá-los. Não reutilize o token antigo.
 - Pais podem criar anúncios. A publicação de avisos no mural exige sessão
   administrativa. Os dados são validados e há limitação de frequência por
   endereço de origem.
-- Modificar e excluir anúncios requer sessão administrativa. A senha é validada
-  no servidor; a sessão é um cookie `HttpOnly`, `Secure` e `SameSite=Strict`.
-- O usuário master autentica com nome de usuário e senha definidos no servidor;
-  contas básicas nunca recebem nem podem solicitar privilégios administrativos.
+- Modificar, pausar, reativar e excluir anúncios requer sessão administrativa
+  ou sessão do usuário proprietário. A API valida a permissão no servidor em
+  cada operação; compradores e terceiros não podem alterar anúncios alheios.
+- O master autentica com nome de usuário e senha definidos no servidor. Ele pode
+  delegar e revogar a função de administrador a contas individuais; somente o
+  master pode alterar funções. Administradores delegados entram com sua própria
+  conta e têm a função verificada contra o registro ativo no Redis em cada
+  solicitação administrativa.
 - O master pode consultar, criar, editar, desativar, reativar e excluir contas
   básicas. A exclusão permanente da conta remove também os anúncios associados
   em uma operação atômica. As rotas não retornam hashes nem sais de senha.
@@ -46,16 +50,22 @@ configurá-los. Não reutilize o token antigo.
 - Quando contas são habilitadas, novos cadastros usam uma chave Redis separada
   (`cmc_portal_2027_users`), senha derivada com scrypt e cookie `HttpOnly`,
   `Secure` e `SameSite=Strict`. O cadastro não pede endereço nem e-mail.
-- Novos anúncios recebem o ID do autor no servidor. O usuário só pode marcar
-  como vendido ou ocultar os próprios anúncios; as operações são atômicas no
-  Redis. Ocultar usa exclusão lógica, preservando o registro para recuperação.
+- Novos anúncios recebem o ID do autor no servidor. O usuário pode editar,
+  pausar, reativar, marcar como concluído ou excluir apenas os próprios anúncios;
+  as operações são atômicas no Redis. A exclusão pelo proprietário é lógica e
+  oculta o anúncio, preservando o registro; o administrador mantém a opção de
+  exclusão definitiva.
 - Anúncios anteriores não têm autor associado e continuam sob administração;
   não são atribuídos a usuários por tentativa ou por nome/telefone.
 - A lista pública atualiza as ofertas a cada 15 segundos enquanto a página está
   visível. Uma atualização realmente instantânea exigiria um canal push em
   tempo real; esse MVP evita adicionar infraestrutura ou custo.
-- O master continua entrando pelo painel administrativo existente. O primeiro
-  usuário com conta básica não recebe privilégios administrativos.
+- Alterações em anúncios e concessões/revogações de função administrativa pedem
+  confirmação dupla na interface. A API continua exigindo autorização mesmo se
+  alguém tentar contornar as confirmações do navegador.
+- O master continua entrando pelo painel administrativo existente. Novos usuários
+  começam com função básica e só recebem privilégios após concessão explícita do
+  master.
 - A interface só confirma uma publicação depois que o servidor confirma a gravação.
 
 O endpoint não fornece uma interface de administração de avisos do mural; essa

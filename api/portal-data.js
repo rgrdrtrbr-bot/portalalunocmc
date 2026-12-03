@@ -110,6 +110,22 @@ end
 return 0
 `;
 
+const SET_USER_ROLE = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if tostring(user.id) == ARGV[1] then
+    user.role = ARGV[2]
+    user.updatedAt = ARGV[3]
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
+    return 1
+  end
+end
+return 0
+`;
+
 const DELETE_USER_AND_OWN_OFFERS = `
 local usersRaw = redis.call('GET', KEYS[1])
 if not usersRaw then return 0 end
@@ -145,13 +161,35 @@ for i, item in ipairs(items) do
   if tostring(item.id) == ARGV[1] and tostring(item.ownerUserId or '') == ARGV[2] then
     if item.status == 'deleted' then return 0 end
     if ARGV[3] == 'sold' and item.status == 'sold' then return 2 end
-    if ARGV[3] == 'paused' and item.status ~= 'active' then return 0 end
-    if ARGV[3] == 'active' and item.status ~= 'paused' then return 0 end
+    local currentStatus = item.status or 'active'
+    if ARGV[3] == 'paused' and currentStatus ~= 'active' then return 0 end
+    if ARGV[3] == 'active' and currentStatus ~= 'paused' then return 0 end
     if ARGV[3] ~= 'sold' and ARGV[3] ~= 'deleted' and ARGV[3] ~= 'paused' and ARGV[3] ~= 'active' then return 0 end
     item.status = ARGV[3]
     item.updatedAt = ARGV[4]
     if ARGV[3] == 'sold' then item.soldAt = ARGV[4] end
     if ARGV[3] == 'active' then item.soldAt = nil end
+    items[i] = item
+    redis.call('SET', KEYS[1], cjson.encode(items))
+    return 1
+  end
+end
+return 0
+`;
+
+const CHANGE_ADMIN_OFFER_STATUS = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local items = cjson.decode(raw)
+for i, item in ipairs(items) do
+  if tostring(item.id) == ARGV[1] then
+    local currentStatus = item.status or 'active'
+    if currentStatus == 'sold' or currentStatus == 'deleted' then return 2 end
+    if ARGV[2] == 'paused' and currentStatus ~= 'active' then return 0 end
+    if ARGV[2] == 'active' and currentStatus ~= 'paused' then return 0 end
+    if ARGV[2] ~= 'paused' and ARGV[2] ~= 'active' then return 0 end
+    item.status = ARGV[2]
+    item.updatedAt = ARGV[3]
     items[i] = item
     redis.call('SET', KEYS[1], cjson.encode(items))
     return 1
@@ -240,7 +278,7 @@ function userSessionSignature(userId, expiresAt) {
   return crypto.createHmac('sha256', secret).update(`user:${userId}:${expiresAt}`).digest('base64url');
 }
 
-function isAdmin(req) {
+function isMasterAdmin(req) {
   try {
     const value = parseCookies(req)[SESSION_COOKIE];
     if (!value) return false;
@@ -253,6 +291,16 @@ function isAdmin(req) {
   } catch {
     return false;
   }
+}
+
+async function isAdmin(req) {
+  if (isMasterAdmin(req)) return true;
+  if (!USER_ACCOUNTS_ENABLED) return false;
+  const id = currentUserId(req);
+  if (!id) return false;
+  const users = await readList(USERS_KEY);
+  const user = users.find((item) => item.id === id);
+  return Boolean(user && user.status !== 'disabled' && user.role === 'admin');
 }
 
 function createAdminCookie() {
@@ -304,7 +352,9 @@ async function findCurrentUser(req) {
   if (!id) return null;
   const users = await readList(USERS_KEY);
   const user = users.find((item) => item.id === id);
-  return user && user.status !== 'disabled' ? { id: user.id, fullName: user.fullName, phone: user.phone, role: 'basic' } : null;
+  return user && user.status !== 'disabled'
+    ? { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic' }
+    : null;
 }
 
 function clientAddress(req) {
@@ -429,7 +479,7 @@ async function handleUserRegister(req, res, body) {
   }
   const { salt, hash } = hashPassword(password);
   const now = new Date().toISOString();
-  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', consentAt: now, createdAt: now };
+  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', role: 'basic', consentAt: now, createdAt: now };
   const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
   if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
   res.setHeader('Set-Cookie', createUserCookie(user.id));
@@ -447,18 +497,25 @@ async function handleUserLogin(req, res, body) {
   const user = users.find((item) => item.phone === phone);
   if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
   res.setHeader('Set-Cookie', createUserCookie(user.id));
-  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone } });
+  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic' } });
 }
 
-function requireAdmin(req, res) {
+async function requireAdmin(req, res) {
   if (!sameOrigin(req)) { send(res, 403, { error: 'Origem inválida.' }); return false; }
   if (!writesAllowed()) { send(res, 503, { error: 'Administração desativada neste ambiente de prévia.' }); return false; }
-  if (!isAdmin(req)) { send(res, 401, { error: 'Acesso administrativo necessário.' }); return false; }
+  if (!await isAdmin(req)) { send(res, 401, { error: 'Acesso administrativo necessário.' }); return false; }
+  return true;
+}
+
+function requireMasterAdmin(req, res) {
+  if (!sameOrigin(req)) { send(res, 403, { error: 'Origem inválida.' }); return false; }
+  if (!writesAllowed()) { send(res, 503, { error: 'Administração desativada neste ambiente de prévia.' }); return false; }
+  if (!isMasterAdmin(req)) { send(res, 401, { error: 'Somente o administrador master pode delegar ou revogar administradores.' }); return false; }
   return true;
 }
 
 async function handleAdminUserCreate(req, res, body) {
-  if (!requireAdmin(req, res)) return;
+  if (!await requireAdmin(req, res)) return;
   if (!(await rateLimit(req, 'admin-user-create', 10, 60 * 60))) return send(res, 429, { error: 'Limite de criação de contas atingido. Tente mais tarde.' });
   const fullName = cleanText(body?.fullName, 100);
   const phone = normalizePhone(body?.phone);
@@ -475,7 +532,7 @@ async function handleAdminUserCreate(req, res, body) {
 }
 
 async function handleAdminUserUpdate(req, res, body) {
-  if (!requireAdmin(req, res)) return;
+  if (!await requireAdmin(req, res)) return;
   const id = cleanText(body?.id, 100);
   const fullName = cleanText(body?.fullName, 100);
   const phone = normalizePhone(body?.phone);
@@ -487,7 +544,7 @@ async function handleAdminUserUpdate(req, res, body) {
 }
 
 async function handleAdminUserStatus(req, res, body) {
-  if (!requireAdmin(req, res)) return;
+  if (!await requireAdmin(req, res)) return;
   const id = cleanText(body?.id, 100);
   const status = body?.status === 'disabled' ? 'disabled' : body?.status === 'active' ? 'active' : '';
   if (!id || !status) return send(res, 400, { error: 'Conta ou situação inválida.' });
@@ -497,12 +554,33 @@ async function handleAdminUserStatus(req, res, body) {
 }
 
 async function handleAdminUserDelete(req, res, body) {
-  if (!requireAdmin(req, res)) return;
+  if (!await requireAdmin(req, res)) return;
   const id = cleanText(body?.id, 100);
   if (!id) return send(res, 400, { error: 'Identificador da conta inválido.' });
   const result = Number(await redisCommand(['EVAL', DELETE_USER_AND_OWN_OFFERS, '2', USERS_KEY, OFFERS_KEY, id]));
   if (result < 1) return send(res, 404, { error: 'Conta não encontrada.' });
   return send(res, 200, { ok: true, deletedOffers: result - 1 });
+}
+
+async function handleAdminUserRole(req, res, body) {
+  if (!requireMasterAdmin(req, res)) return;
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O gerenciamento de contas está desativado neste ambiente.' });
+  const id = cleanText(body?.id, 100);
+  const role = body?.role === 'admin' ? 'admin' : body?.role === 'basic' ? 'basic' : '';
+  if (!id || !role) return send(res, 400, { error: 'Conta ou nível de acesso inválido.' });
+  const result = Number(await redisCommand(['EVAL', SET_USER_ROLE, '1', USERS_KEY, id, role, new Date().toISOString()]));
+  if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true, role });
+}
+
+async function handleAdminOfferStatus(req, res, body) {
+  if (!await requireAdmin(req, res)) return;
+  const id = cleanText(body?.id, 100);
+  const status = body?.status === 'paused' ? 'paused' : body?.status === 'active' ? 'active' : '';
+  if (!id || !status) return send(res, 400, { error: 'Anúncio ou situação inválida.' });
+  const result = Number(await redisCommand(['EVAL', CHANGE_ADMIN_OFFER_STATUS, '1', OFFERS_KEY, id, status, new Date().toISOString()]));
+  if (result !== 1) return send(res, result === 2 ? 409 : 404, { error: result === 2 ? 'Anúncios vendidos ou excluídos não podem ser pausados ou reativados.' : 'Anúncio não encontrado ou ação indisponível para a situação atual.' });
+  return send(res, 200, { ok: true, status });
 }
 
 async function handleOwnOfferStatus(req, res, body, status) {
@@ -537,7 +615,7 @@ async function handleOwnOfferUpdate(req, res, body) {
 async function handleMuralCreate(req, res, body) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
   if (!writesAllowed()) return send(res, 503, { error: 'Publicações estão desativadas neste ambiente de prévia.' });
-  if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário para publicar no mural.' });
+  if (!await isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário para publicar no mural.' });
   if (!(await rateLimit(req, 'create-mural', 8, 60 * 60))) {
     return send(res, 429, { error: 'Limite de publicações atingido. Tente novamente mais tarde.' });
   }
@@ -553,7 +631,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') {
       const type = queryValue(req, 'type');
       if (type === 'offers') {
-        const admin = isAdmin(req);
+        const admin = await isAdmin(req);
         const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
         const allOffers = await readList(OFFERS_KEY);
         const visibleOffers = allOffers.filter((offer) => !['sold', 'deleted', 'paused'].includes(offer.status));
@@ -561,6 +639,7 @@ module.exports = async function handler(req, res) {
         return send(res, 200, {
           items: items.map(({ ownerUserId, ...offer }) => offer),
           isAdmin: admin,
+          isMasterAdmin: isMasterAdmin(req),
           currentUser: user,
           accountsEnabled: USER_ACCOUNTS_ENABLED
         });
@@ -575,11 +654,14 @@ module.exports = async function handler(req, res) {
         return send(res, 200, { items });
       }
       if (type === 'admin-users') {
-        if (!requireAdmin(req, res)) return;
+        if (!await requireAdmin(req, res)) return;
         const users = await readList(USERS_KEY);
-        return send(res, 200, { items: users.map(({ id, fullName, phone, status, createdAt, updatedAt, createdByAdmin }) => ({
-          id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', createdAt, updatedAt, createdByAdmin: createdByAdmin === true
-        })) });
+        return send(res, 200, {
+          isMasterAdmin: isMasterAdmin(req),
+          items: users.map(({ id, fullName, phone, status, role, createdAt, updatedAt, createdByAdmin }) => ({
+            id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true
+          }))
+        });
       }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
       return send(res, 400, { error: 'Tipo de consulta inválido.' });
@@ -592,7 +674,9 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && body.action === 'admin-user-create') return await handleAdminUserCreate(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-user-update') return await handleAdminUserUpdate(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-user-status') return await handleAdminUserStatus(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-role') return await handleAdminUserRole(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-user-delete') return await handleAdminUserDelete(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-offer-status') return await handleAdminOfferStatus(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-logout') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
       res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
@@ -616,7 +700,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'PUT') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
       if (!writesAllowed()) return send(res, 503, { error: 'Alterações estão desativadas neste ambiente de prévia.' });
-      if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
+      if (!await isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
       const id = cleanText(queryValue(req, 'id'), 100);
       const offer = makeOffer(body.offer || {});
       if (!id || !offer) return send(res, 400, { error: 'Confira os dados do anúncio.' });
@@ -628,7 +712,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'DELETE') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
       if (!writesAllowed()) return send(res, 503, { error: 'Exclusões estão desativadas neste ambiente de prévia.' });
-      if (!isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
+      if (!await isAdmin(req)) return send(res, 401, { error: 'Acesso administrativo necessário.' });
       const id = cleanText(queryValue(req, 'id'), 100);
       if (!id) return send(res, 400, { error: 'Identificador do anúncio inválido.' });
       const result = await redisCommand(['EVAL', DELETE_JSON_ITEM, '1', OFFERS_KEY, id]);
