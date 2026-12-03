@@ -2989,22 +2989,29 @@
         };
 
         function uniformThumbnailMarkup(offer) {
-            const type = String(offer.itemType || offer.itemName || '').toLocaleLowerCase('pt-BR');
-            const colors = type.includes('garança') ? { main: '#9f1239', trim: '#38bdf8' }
+            const type = [offer.itemType, offer.itemName]
+                .filter(Boolean)
+                .join(' ')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLocaleLowerCase('pt-BR');
+            const colors = type.includes('garanca') ? { main: '#9f1239', trim: '#38bdf8' }
                 : type.includes('caqui') ? { main: '#9a8868', trim: '#64748b' }
                 : type.includes('gala') || type.includes('luvas') ? { main: '#f8fafc', trim: '#2563eb' }
-                : type.includes('educação física') && (type.includes('calção') || type.includes('camiseta')) ? { main: '#1d4ed8', trim: '#dc2626' }
+                : type.includes('educacao fisica') && (type.includes('calcao') || type.includes('camiseta')) ? { main: '#1d4ed8', trim: '#dc2626' }
                 : type.includes('boina') ? { main: '#b45332', trim: '#78350f' }
-                : type.includes('coturno') || type.includes('bota') || type.includes('sapato') || type.includes('tênis') ? { main: '#252b35', trim: '#111827' }
+                : type.includes('coturno') || type.includes('bota') || type.includes('sapato') || type.includes('tenis') ? { main: '#252b35', trim: '#111827' }
                 : { main: '#172554', trim: '#dc2626' };
             const fill = colors.main;
             const accent = colors.trim;
             let shape;
-            if (type.includes('saia')) {
+            if (type.includes('gala') || type.includes('tunica')) {
+                shape = `<path d="M44 18h36l12 12 11 19-13 9-8-10v47H42V48l-8 10-13-9 11-19z" fill="${fill}" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round"/><path d="M48 20l14 13 14-13M62 33v62M51 45h22M51 56h22M51 67h22M51 78h22" fill="none" stroke="${accent}" stroke-width="3"/><path d="M38 35h14l10 8 10-8h14" fill="none" stroke="#cbd5e1" stroke-width="3"/><circle cx="62" cy="48" r="2" fill="#1e3a8a"/><circle cx="62" cy="61" r="2" fill="#1e3a8a"/><circle cx="62" cy="74" r="2" fill="#1e3a8a"/>`;
+            } else if (type.includes('saia')) {
                 shape = `<path d="M42 27h36l15 67H27z" fill="${fill}" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/><path d="M42 35h36M35 82h50" stroke="${accent}" stroke-width="4"/><path d="M50 27v8m20-8v8" stroke="#fff" stroke-width="2"/>`;
-            } else if (type.includes('calça') || type.includes('culote')) {
+            } else if (type.includes('calca') || type.includes('culote')) {
                 shape = `<path d="M37 22h46l-3 28 10 48H64l-5-39-7 39H30l10-48z" fill="${fill}" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/><path d="M39 30h42M37 49l-5 44m51-44 7 44" stroke="${accent}" stroke-width="3"/><path d="M58 50v11" stroke="#fff" stroke-width="2"/>`;
-            } else if (type.includes('calção') || (type.includes('educação física') && type.includes('short'))) {
+            } else if (type.includes('calcao') || (type.includes('educacao fisica') && type.includes('short'))) {
                 shape = `<path d="M31 25h58l-4 39-17 5-10-22-10 22-17-5z" fill="${fill}" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 34h55M58 47l-1 22" stroke="${accent}" stroke-width="4"/><path d="M44 25v8m32-8v8" stroke="#fff" stroke-width="2"/>`;
             } else if (type.includes('boina')) {
                 shape = `<path d="M23 69c2-23 20-39 45-39 17 0 30 7 34 20-12 15-42 24-79 19z" fill="${fill}" stroke="#334155" stroke-width="2.5"/><path d="M20 68c24 9 59 5 82-6 0 9-22 20-49 20-17 0-29-5-33-14z" fill="#1f2937"/><path d="M72 40l8 9-8 8-8-8z" fill="${accent}"/>`;
@@ -3016,9 +3023,9 @@
                 shape = `<path d="M38 91c-7-3-10-11-7-19l6-20c1-4 7-3 7 1v13l4-35c1-6 8-5 8 1v30l4-39c1-6 8-5 8 1v39l5-32c1-6 8-4 7 2l-2 35c-1 16-12 26-27 26-5 0-9-1-13-3z" fill="${fill}" stroke="#64748b" stroke-width="2.5" stroke-linejoin="round"/><path d="M36 86h43" stroke="${accent}" stroke-width="3"/>`;
             } else if (type.includes('coturno') || type.includes('bota')) {
                 shape = `<path d="M38 20h37v42l14 9c6 4 8 11 8 19v8H25v-9c0-7 4-12 12-15l1-54z" fill="${fill}" stroke="#111827" stroke-width="3" stroke-linejoin="round"/><path d="M43 30h29M43 41h29M43 52h29M45 28l19 28m0-28L45 56M28 91h69" stroke="${accent}" stroke-width="3"/><path d="M69 66l18 7" stroke="#94a3b8" stroke-width="3"/>`;
-            } else if (type.includes('tênis') || type.includes('sapato')) {
+            } else if (type.includes('tenis') || type.includes('sapato')) {
                 shape = `<path d="M29 69c12-1 21-8 26-22l12 7c7 12 17 18 31 21 6 2 9 7 9 14v8H22v-9c0-10 2-17 7-19z" fill="${fill}" stroke="#1f2937" stroke-width="3" stroke-linejoin="round"/><path d="M23 91h83M53 55l14 12m-18-7 14 12m-18-7 14 12" stroke="${accent}" stroke-width="3"/><path d="M31 83h62" stroke="#fff" stroke-width="2"/>`;
-            } else if (type.includes('abrigo') || type.includes('casaco') || type.includes('blusão') || type.includes('suéter')) {
+            } else if (type.includes('abrigo') || type.includes('casaco') || type.includes('blusao') || type.includes('sueter')) {
                 shape = `<path d="M43 22l15 7 15-7 20 13 12 23-15 8-8-13v43H33V53l-8 13-15-8 12-23z" transform="translate(8 0)" fill="${fill}" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/><path d="M58 30v66M48 43l9 7 9-7" stroke="${accent}" stroke-width="4"/><circle cx="62" cy="61" r="2" fill="#fff"/><circle cx="62" cy="75" r="2" fill="#fff"/>`;
             } else {
                 shape = `<path d="M40 26l17-9h11l17 9 19 14-12 16-12-9v48H40V47l-12 9-12-16z" fill="${fill}" stroke="#334155" stroke-width="2.5" stroke-linejoin="round"/><path d="M51 23l11 11 11-11M62 34v61" fill="none" stroke="${accent}" stroke-width="3"/><circle cx="62" cy="52" r="1.8" fill="#fff"/><circle cx="62" cy="64" r="1.8" fill="#fff"/>`;
