@@ -944,7 +944,7 @@
             </button>
             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Área do anunciante</span>
             <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-3 mb-2">Meus anúncios</h3>
-            <p class="text-xs text-slate-600 mb-5">Você pode editar, pausar, reativar ou excluir seus anúncios. As alterações pedem duas confirmações.</p>
+            <p class="text-xs text-slate-600 mb-5">Você pode compartilhar o link, editar, pausar, reativar ou excluir seus anúncios. As alterações pedem duas confirmações.</p>
             <div id="my-offers-list" class="space-y-3 max-h-[65vh] overflow-y-auto pr-1"></div>
         </div>
     </div>
@@ -1245,6 +1245,18 @@
         </div>
     </div>
 
+    <main id="shared-offer-page" class="fixed inset-0 z-[100] hidden overflow-y-auto bg-slate-50" aria-live="polite">
+        <div class="min-h-full px-4 py-8 sm:py-14">
+            <div class="max-w-2xl mx-auto">
+                <a href="/" class="inline-flex items-center gap-2 text-sm font-bold text-cmcBlue hover:underline"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Portal Aluno CMC</a>
+                <div id="shared-offer-content" class="mt-5 bg-white rounded-3xl border border-slate-200 shadow-lg p-5 sm:p-8">
+                    <p class="text-sm text-slate-600" role="status">Carregando anúncio…</p>
+                </div>
+                <p class="text-center text-xs text-slate-500 mt-5">Negociação feita diretamente entre as famílias. Confirme os detalhes com o anunciante.</p>
+            </div>
+        </div>
+    </main>
+
     <!-- SERVER-SIDE PERSISTENCE: credentials stay in Vercel environment variables -->
     <script>
         const PORTAL_DATA_API = '/api/portal-data';
@@ -1264,6 +1276,74 @@
             const data = await response.json().catch(() => ({}));
             if (!response.ok) throw new Error(data.error || 'Não foi possível concluir a operação.');
             return data;
+        }
+
+        function publicOfferUrl(id) {
+            return `${window.location.origin}/anuncio/${encodeURIComponent(id)}`;
+        }
+
+        window.shareOfferLink = async function(id) {
+            const url = publicOfferUrl(id);
+            const title = 'Anúncio no Portal Aluno CMC';
+            try {
+                if (navigator.share) {
+                    await navigator.share({ title, url });
+                    return;
+                }
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(url);
+                    window.showToast('Link do anúncio copiado.');
+                    return;
+                }
+            } catch (error) {
+                if (error?.name === 'AbortError') return;
+            }
+            window.prompt('Copie o link para compartilhar este anúncio:', url);
+        };
+
+        async function openSharedOfferPage(id) {
+            const page = document.getElementById('shared-offer-page');
+            const content = document.getElementById('shared-offer-content');
+            page.classList.remove('hidden');
+            try {
+                const result = await portalApi(`?type=offer&id=${encodeURIComponent(id)}`);
+                const offer = result.offer;
+                const isUniform = offer.category === 'uniform';
+                const book = !isUniform ? OFFICIAL_BOOKS_2027.find((item) => item.id === offer.bookId) : null;
+                if (!isUniform && !book) throw new Error('Os dados deste anúncio não estão disponíveis.');
+                const title = isUniform
+                    ? (offer.itemName || offer.itemType || 'Fardamento')
+                    : `${book.title} (${book.grades.join(', ')})`;
+                const description = isUniform ? offer.description : `${book.subject} • ISBN ${book.isbn}`;
+                const contactText = encodeURIComponent(`Olá ${offer.parentName}! Vi seu anúncio de ${isUniform ? `fardamento (${offer.itemName || ''})` : `livro "${book.title}"`} no Portal Aluno CMC. Ainda está disponível?`);
+                const phone = String(offer.whatsapp || '').replace(/\D/g, '');
+                const typeLabel = offer.offerType === 'Compra' ? 'Procuro comprar' : offer.offerType;
+                const extra = isUniform
+                    ? `<p class="text-sm text-slate-700"><strong>Tamanho:</strong> ${escapeHtml(offer.size || 'Não informado')}${offer.gender ? ` • ${escapeHtml(offer.gender)}` : ''}${offer.grade ? ` • ${escapeHtml(offer.grade)}` : ''}</p>`
+                    : `<p class="text-sm text-slate-600">${escapeHtml(book.subject)} • ${escapeHtml(book.publisher)} • ${escapeHtml(book.edition)}</p><p class="text-xs font-mono text-slate-500 mt-1">ISBN: ${escapeHtml(book.isbn)}</p>`;
+                document.title = `${title} | Portal Aluno CMC`;
+                content.innerHTML = `
+                    <span class="inline-flex rounded-lg bg-blue-50 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-cmcBlue">${escapeHtml(typeLabel)}</span>
+                    <div class="mt-5 flex items-start gap-4">
+                        ${isUniform ? uniformThumbnailMarkup(offer) : `<img src="${escapeHtml(book.coverImage || `/capas/${book.id}.jpg`)}" alt="Capa de ${escapeHtml(book.title)}" class="h-28 w-20 rounded-xl border border-slate-200 object-cover" onerror="this.style.display='none'">`}
+                        <div class="min-w-0"><h1 class="text-2xl font-extrabold text-slate-900">${escapeHtml(title)}</h1>${extra}</div>
+                    </div>
+                    <div class="mt-6 space-y-3 rounded-2xl bg-slate-50 p-4 text-sm">
+                        <p class="text-xl font-extrabold text-slate-900">${escapeHtml(offer.price || 'A combinar')}</p>
+                        <p class="text-slate-700"><strong>${isUniform && offer.offerType === 'Compra' ? 'Preferência' : 'Condição'}:</strong> ${escapeHtml(offer.condition || 'Não informada')}</p>
+                        <p class="text-slate-700"><strong>Região:</strong> ${escapeHtml(offer.location || 'Não informada')}</p>
+                        ${description ? `<p class="text-slate-700">${escapeHtml(description)}</p>` : ''}
+                        ${offer.notes ? `<p class="text-slate-600">${escapeHtml(offer.notes)}</p>` : ''}
+                        <p class="font-bold text-slate-800">Anunciante: ${escapeHtml(offer.parentName || 'Família CMC')}</p>
+                    </div>
+                    <div class="mt-5 flex flex-col sm:flex-row gap-3">
+                        <a href="https://wa.me/55${escapeHtml(phone)}?text=${contactText}" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white hover:bg-emerald-700"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Conversar pelo WhatsApp</a>
+                        <button type="button" onclick="shareOfferLink('${escapeHtml(offer.id)}')" class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Compartilhar</button>
+                    </div>`;
+            } catch (error) {
+                document.title = 'Anúncio indisponível | Portal Aluno CMC';
+                content.innerHTML = `<div class="py-8 text-center"><div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-50 text-amber-700"><i class="fa-solid fa-circle-info text-2xl" aria-hidden="true"></i></div><h1 class="mt-4 text-2xl font-extrabold text-slate-900">Anúncio indisponível</h1><p class="mt-2 text-sm text-slate-600">${escapeHtml(error.message || 'Este anúncio foi pausado, vendido ou removido.')}</p><a href="/" class="mt-6 inline-flex rounded-xl bg-cmcBlue px-5 py-3 text-sm font-bold text-white">Voltar ao portal</a></div>`;
+            }
         }
 
         window.refreshPortalData = async function() {
@@ -1456,6 +1536,7 @@
                                 <p class="text-xs text-slate-600 mt-1">${escapeHtml(offer.price)} • ${escapeHtml(offer.condition)}</p></div>
                             <div class="flex flex-wrap gap-2">
                                 ${canManage ? `<button type="button" data-edit-own-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 font-bold text-xs">Editar</button>` : ''}
+                                ${offer.status === 'active' ? `<button type="button" data-share-own-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-cmcBlue text-white font-bold text-xs"><i class="fa-solid fa-share-nodes mr-1" aria-hidden="true"></i>Compartilhar</button>` : ''}
                                 ${canManage ? `<button type="button" data-toggle-own-offer="${escapeHtml(offer.id)}" data-next-status="${paused ? 'active' : 'paused'}" class="px-3 py-2 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 font-bold text-xs">${paused ? 'Reativar' : 'Pausar'}</button>` : ''}
                                 ${canManage ? `<button type="button" data-sold-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs">${isUniform && offer.offerType === 'Doação' ? 'Marcar doado' : isUniform && offer.offerType === 'Compra' ? 'Marcar encontrado' : isUniform ? 'Marcar resolvido' : offer.offerType === 'Doação' ? 'Marcar doado' : offer.offerType === 'Troca' ? 'Marcar concluído' : 'Marcar vendido'}</button>` : ''}
                                 <button type="button" data-hide-offer="${escapeHtml(offer.id)}" class="px-3 py-2 rounded-lg bg-red-50 text-red-700 border border-red-200 font-bold text-xs">Excluir anúncio</button>
@@ -1470,6 +1551,7 @@
                     const offer = items.find((item) => item.id === button.dataset.editOwnOffer);
                     if (offer) window.openOwnOfferEditor(offer);
                 }));
+                container.querySelectorAll('[data-share-own-offer]').forEach((button) => button.addEventListener('click', () => window.shareOfferLink(button.dataset.shareOwnOffer)));
             } catch (error) {
                 container.innerHTML = `<p class="p-4 text-sm text-rose-700" role="alert">${escapeHtml(error.message)}</p>`;
             }
@@ -3435,6 +3517,11 @@
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            const sharedOfferMatch = window.location.pathname.match(/^\/anuncio\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/?$/i);
+            if (sharedOfferMatch) {
+                openSharedOfferPage(sharedOfferMatch[1]);
+                return;
+            }
             selectGradeTab('6ano');
             window.loadLocalData();
             window.refreshPortalData().catch(() => {

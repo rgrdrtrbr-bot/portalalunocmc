@@ -630,6 +630,16 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const type = queryValue(req, 'type');
+      if (type === 'offer') {
+        const id = cleanText(queryValue(req, 'id'), 100);
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+          return send(res, 404, { error: 'Este anúncio não está disponível.' });
+        }
+        const offer = (await readList(OFFERS_KEY)).find((item) => item.id === id && item.status === 'active');
+        if (!offer) return send(res, 404, { error: 'Este anúncio não está mais disponível.' });
+        const { ownerUserId, ...publicOffer } = offer;
+        return send(res, 200, { offer: publicOffer });
+      }
       if (type === 'offers') {
         const admin = await isAdmin(req);
         const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
