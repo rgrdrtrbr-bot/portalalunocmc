@@ -1332,21 +1332,27 @@
 
         window.shareOfferLink = async function(id) {
             const url = publicOfferUrl(id);
-            const title = 'Anúncio no Portal Aluno CMC';
+            const offer = (window.bookOffersData || []).find((item) => item.id === id);
+            const isOutsideBook = offer?.category === 'book-other';
+            const title = isOutsideBook ? 'Livro fora da lista do CMC 2027' : 'Anúncio no Portal Aluno CMC';
+            const shareText = isOutsideBook
+                ? `${title}: ${offer.title}\nAnúncio no Portal Aluno CMC.`
+                : 'Anúncio no Portal Aluno CMC.';
+            const shareMessage = `${shareText}\n${url}`;
             try {
                 if (navigator.share) {
-                    await navigator.share({ title, url });
+                    await navigator.share({ title, text: shareText, url });
                     return;
                 }
                 if (navigator.clipboard?.writeText) {
-                    await navigator.clipboard.writeText(url);
-                    window.showToast('Link do anúncio copiado.');
+                    await navigator.clipboard.writeText(shareMessage);
+                    window.showToast(isOutsideBook ? 'Texto e link do anúncio copiados.' : 'Link do anúncio copiado.');
                     return;
                 }
             } catch (error) {
                 if (error?.name === 'AbortError') return;
             }
-            window.prompt('Copie o link para compartilhar este anúncio:', url);
+            window.prompt('Copie o texto e o link para compartilhar este anúncio:', shareMessage);
         };
 
         async function openSharedOfferPage(id) {
@@ -1378,7 +1384,7 @@
                         : `<p class="text-sm text-slate-600">${escapeHtml(book.subject)} • ${escapeHtml(book.publisher)} • ${escapeHtml(book.edition)}</p><p class="text-xs font-mono text-slate-500 mt-1">ISBN: ${escapeHtml(book.isbn)}</p>`;
                 document.title = `${title} | Portal Aluno CMC`;
                 content.innerHTML = `
-                    <span class="inline-flex rounded-lg bg-blue-50 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-cmcBlue">${escapeHtml(typeLabel)}</span>
+                    <span class="inline-flex rounded-lg bg-blue-50 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-cmcBlue">${escapeHtml(typeLabel)}${isOutsideBook ? ' • Livro fora da lista do CMC 2027' : ''}</span>
                     <div class="mt-5 flex items-start gap-4">
                         ${isUniform ? uniformThumbnailMarkup(offer) : isOutsideBook ? `<div class="grid h-28 w-20 shrink-0 place-items-center rounded-xl border border-violet-200 bg-violet-50 text-violet-800"><i class="fa-solid fa-book-open text-3xl" aria-hidden="true"></i></div>` : `<img src="${escapeHtml(book.coverImage || `/capas/${book.id}.jpg`)}" alt="Capa de ${escapeHtml(book.title)}" class="h-28 w-20 rounded-xl border border-slate-200 object-cover" onerror="this.style.display='none'">`}
                         <div class="min-w-0"><h1 class="text-2xl font-extrabold text-slate-900">${escapeHtml(title)}</h1>${extra}</div>
