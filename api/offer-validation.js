@@ -13,8 +13,9 @@ const BERET_SIZES = ['54', '55', '56', '57', '58', '59', '60'];
 function makeOffer(input = {}) {
   const category = cleanText(input.category, 20) || 'book';
   const isUniform = category === 'uniform';
+  const isOtherBook = category === 'book-other';
   const offerType = cleanText(input.offerType, 20);
-  if (!['book', 'uniform'].includes(category)) return null;
+  if (!['book', 'book-other', 'uniform'].includes(category)) return null;
 
   const givenItemName = cleanText(input.itemName, 100);
   const givenItemType = cleanText(input.itemType, 50);
@@ -33,7 +34,16 @@ function makeOffer(input = {}) {
           grade: cleanText(input.grade, 30),
           size: cleanText(input.size, 40)
         }
-      : { bookId: cleanText(input.bookId, 100) }),
+      : isOtherBook
+        ? {
+            title: cleanText(input.title, 140),
+            subject: cleanText(input.subject, 80),
+            authors: cleanText(input.authors, 120),
+            grade: cleanText(input.grade, 50),
+            edition: cleanText(input.edition, 80),
+            isbn: cleanText(input.isbn, 30)
+          }
+        : { bookId: cleanText(input.bookId, 100) }),
     offerType,
     price: cleanText(input.price, 60),
     condition: cleanText(input.condition, 80),
@@ -47,7 +57,8 @@ function makeOffer(input = {}) {
   const validUniformSize = offer.itemType === 'Boina' ? BERET_SIZES.includes(offer.size) : UNIFORM_SIZES.includes(offer.size);
   if (isUniform && (!UNIFORM_TYPES.includes(offer.itemType) || !offer.itemName || !offer.description || !validUniformSize)) return null;
   if (isUniform && offer.gender && !['Masculino', 'Feminino', 'Unissex'].includes(offer.gender)) return null;
-  if (!isUniform && !offer.bookId) return null;
+  if (!isUniform && !isOtherBook && !offer.bookId) return null;
+  if (isOtherBook && !offer.title) return null;
   if (!allowedTypes.includes(offer.offerType) || !offer.condition || !offer.location || !offer.parentName) return null;
   if (offer.whatsapp.length < 10 || offer.whatsapp.length > 15) return null;
   if (offer.offerType === 'Doação') offer.price = 'Gratuito';
