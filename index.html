@@ -941,6 +941,11 @@
                     <label for="user-fullname" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome completo</label>
                     <input id="user-fullname" type="text" autocomplete="name" maxlength="100" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
                 </div>
+                <div id="user-email-field" class="hidden">
+                    <label for="user-email" class="block text-xs font-bold text-slate-700 uppercase mb-1">E-mail (opcional)</label>
+                    <input id="user-email" type="email" autocomplete="email" maxlength="254" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm" placeholder="voce@exemplo.com">
+                    <p class="mt-1 text-xs text-slate-500">Usado pelo administrador para localizar sua conta; não aparece nos anúncios e não substitui o telefone no login.</p>
+                </div>
                 <div>
                     <label for="user-phone" class="block text-xs font-bold text-slate-700 uppercase mb-1">Telefone com DDD</label>
                     <input id="user-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="Ex.: 41999998888" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
@@ -951,7 +956,7 @@
                     <p id="user-password-hint" class="hidden text-xs text-slate-500 mt-1">Use pelo menos 12 caracteres.</p>
                 </div>
                 <div id="user-auth-privacy" class="hidden space-y-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
-                    <p>Seu nome e telefone serão exibidos nos anúncios que publicar para contato direto. O portal não pede seu endereço.</p>
+                    <p>Seu nome e telefone serão exibidos nos anúncios que publicar para contato direto. O e-mail é opcional, não aparece nos anúncios e pode ajudar o administrador a localizar sua conta. O portal não pede seu endereço.</p>
                     <label class="flex items-start gap-2 font-semibold"><input id="user-public-contact-consent" type="checkbox" class="mt-0.5"><span>Concordo com a exibição do meu nome e telefone nos anúncios que eu publicar.</span></label>
                 </div>
                 <div id="user-auth-status" class="hidden text-sm" role="status" aria-live="polite"></div>
@@ -1147,6 +1152,9 @@
                         <label class="text-xs font-semibold text-slate-700">Telefone
                             <input id="admin-new-user-phone" required inputmode="tel" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
                         </label>
+                        <label class="text-xs font-semibold text-slate-700 sm:col-span-2">E-mail (opcional; usado para localizar a conta)
+                            <input id="admin-new-user-email" type="email" maxlength="254" autocomplete="email" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" placeholder="usuario@exemplo.com">
+                        </label>
                         <label class="text-xs font-semibold text-slate-700 sm:col-span-2">Senha inicial (mínimo 12 caracteres)
                             <input id="admin-new-user-password" required type="password" minlength="12" maxlength="128" autocomplete="new-password" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
                         </label>
@@ -1156,7 +1164,17 @@
                         </div>
                     </form>
                     <p class="text-xs text-slate-500">Novas contas começam com acesso básico. Para delegar: crie a conta do responsável e, na lista, escolha “Delegar como administrador”. Só o master pode conceder ou revogar esse perfil.</p>
-                    <p class="text-xs text-amber-800">As contas deste portal são identificadas pelo telefone cadastrado; e-mail não é armazenado nem pode ser usado para localizar ou recuperar uma conta. O reset de senha fica restrito ao administrador master.</p>
+                    <section id="admin-user-email-search-panel" class="hidden rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                        <h4 class="text-sm font-extrabold text-blue-950">Localizar conta pelo e-mail</h4>
+                        <p class="mt-1 text-xs text-blue-900">Informe o e-mail associado ao cadastro e busque. Depois, use “Resetar senha” no resultado. O reset continua restrito ao master e exige confirmação.</p>
+                        <form onsubmit="searchAdminUserByEmail(event)" class="mt-3 flex flex-col sm:flex-row gap-2">
+                            <input id="admin-user-email-search" type="email" required maxlength="254" autocomplete="off" class="min-w-0 flex-1 rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm" placeholder="E-mail cadastrado">
+                            <button type="submit" class="rounded-xl bg-cmcBlue px-4 py-2.5 text-xs font-bold text-white">Buscar conta</button>
+                            <button type="button" onclick="clearAdminUserEmailSearch()" class="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-700 border border-slate-200">Mostrar todas</button>
+                        </form>
+                        <p id="admin-user-email-search-status" class="mt-2 text-xs text-blue-900" role="status" aria-live="polite"></p>
+                    </section>
+                    <p class="text-xs text-amber-800">O e-mail é opcional e não serve para entrar na conta nem para redefinição automática. Cadastros antigos precisam ter o e-mail associado pelo administrador antes de poderem ser localizados por esse dado. O reset de senha permanece restrito ao administrador master.</p>
                     <div id="admin-reset-password-result" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4" role="status" aria-live="polite">
                         <p class="text-xs font-bold text-amber-950">Senha temporária — copie e entregue ao usuário por canal privado. Ela será exibida somente agora.</p>
                         <div class="mt-2 flex gap-2">
@@ -1539,6 +1557,7 @@
             window.portalUserAuthMode = mode;
             const registering = mode === 'register';
             document.getElementById('user-fullname-field').classList.toggle('hidden', !registering);
+            document.getElementById('user-email-field').classList.toggle('hidden', !registering);
             document.getElementById('user-fullname').required = registering;
             document.getElementById('user-auth-privacy').classList.toggle('hidden', !registering);
             document.getElementById('user-password-hint').classList.toggle('hidden', !registering);
@@ -1546,7 +1565,7 @@
             document.getElementById('user-password').setAttribute('autocomplete', registering ? 'new-password' : 'current-password');
             document.getElementById('user-password').setAttribute('minlength', registering ? '12' : '1');
             document.getElementById('user-auth-heading').textContent = registering ? 'Criar conta' : 'Acesse sua conta';
-            document.getElementById('user-auth-description').textContent = registering ? 'Informe apenas nome, telefone e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros e fardamentos.';
+            document.getElementById('user-auth-description').textContent = registering ? 'Informe seu nome, telefone, e-mail opcional e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros e fardamentos.';
             document.getElementById('user-auth-submit').textContent = registering ? 'Criar conta' : 'Entrar';
             document.getElementById('user-auth-toggle').textContent = registering ? 'Já tenho uma conta' : 'Ainda não tenho conta';
             document.getElementById('user-auth-status').classList.add('hidden');
@@ -1590,7 +1609,7 @@
             const phone = document.getElementById('user-phone').value;
             const password = document.getElementById('user-password').value;
             const body = registering
-                ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), phone, password, consent: document.getElementById('user-public-contact-consent').checked }
+                ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), email: document.getElementById('user-email').value.trim(), phone, password, consent: document.getElementById('user-public-contact-consent').checked }
                 : { action: 'user-login', phone, password };
             submit.disabled = true;
             status.className = 'text-sm text-slate-600';
@@ -2109,11 +2128,13 @@
         window.loadAdminUsers = async function() {
             const list = document.getElementById('admin-users-list');
             const status = document.getElementById('admin-users-status');
+            const emailSearchPanel = document.getElementById('admin-user-email-search-panel');
             if (!list) return;
             list.innerHTML = '<p class="py-4 text-center text-xs text-slate-500">Carregando contas…</p>';
             try {
                 const result = await portalApi('?type=admin-users');
                 window.portalMasterAdmin = result.isMasterAdmin === true;
+                if (emailSearchPanel) emailSearchPanel.classList.toggle('hidden', !window.portalMasterAdmin);
                 const users = Array.isArray(result.items) ? result.items : [];
                 if (!users.length) {
                     list.innerHTML = '<p class="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">Nenhuma conta cadastrada.</p>';
@@ -2123,7 +2144,7 @@
                     const disabled = user.status === 'disabled';
                     const isDelegatedAdmin = user.role === 'admin';
                     const created = user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '—';
-                    return `<article class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+                    return `<article data-admin-user-card data-admin-user-email="${escapeHtml(String(user.email || '').toLowerCase())}" class="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
                         <div class="flex items-center justify-between gap-2">
                             <p class="text-xs font-bold text-slate-800">${escapeHtml(disabled ? 'Desativada' : 'Ativa')} · ${escapeHtml(isDelegatedAdmin ? 'Administrador delegado' : 'Conta básica')} · criada em ${escapeHtml(created)}</p>
                             ${user.createdByAdmin ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Criada pelo master</span>' : ''}
@@ -2136,6 +2157,9 @@
                             <label class="text-[11px] font-semibold text-slate-600">Telefone
                                 <input data-admin-user-phone="${escapeHtml(user.id)}" value="${escapeHtml(user.phone)}" inputmode="tel" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             </label>
+                            ${window.portalMasterAdmin ? `<label class="text-[11px] font-semibold text-slate-600 sm:col-span-2">E-mail (opcional)
+                                <input data-admin-user-email-value="${escapeHtml(user.id)}" type="email" value="${escapeHtml(user.email || '')}" maxlength="254" autocomplete="email" placeholder="usuario@exemplo.com" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            </label>` : ''}
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" data-admin-user-update="${escapeHtml(user.id)}" class="rounded-lg bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-800">Salvar dados</button>
@@ -2157,6 +2181,36 @@
             }
         };
 
+        window.searchAdminUserByEmail = function(event) {
+            event.preventDefault();
+            const input = document.getElementById('admin-user-email-search');
+            const status = document.getElementById('admin-user-email-search-status');
+            const email = input.value.trim().toLowerCase();
+            const cards = [...document.querySelectorAll('[data-admin-user-card]')];
+            let matchCount = 0;
+            let firstMatch = null;
+            cards.forEach(card => {
+                const matches = Boolean(email) && card.dataset.adminUserEmail === email;
+                card.classList.toggle('hidden', !matches);
+                if (matches) {
+                    matchCount += 1;
+                    firstMatch ||= card;
+                }
+            });
+            status.textContent = matchCount
+                ? 'Conta localizada. Confira o nome e o telefone e use “Resetar senha” se este for o cadastro correto.'
+                : 'Nenhuma conta com esse e-mail. Em cadastros antigos, localize a conta na lista, associe o e-mail e salve antes de buscar.';
+            firstMatch?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+
+        window.clearAdminUserEmailSearch = function() {
+            const input = document.getElementById('admin-user-email-search');
+            const status = document.getElementById('admin-user-email-search-status');
+            if (input) input.value = '';
+            if (status) status.textContent = '';
+            document.querySelectorAll('[data-admin-user-card]').forEach(card => card.classList.remove('hidden'));
+        };
+
         window.submitAdminUserCreate = async function(event) {
             event.preventDefault();
             const form = event.currentTarget;
@@ -2169,6 +2223,7 @@
                     action: 'admin-user-create',
                     fullName: document.getElementById('admin-new-user-name').value,
                     phone: document.getElementById('admin-new-user-phone').value,
+                    email: document.getElementById('admin-new-user-email').value.trim(),
                     password: document.getElementById('admin-new-user-password').value
                 }) });
                 form.reset();
@@ -2184,8 +2239,11 @@
         window.updateAdminUser = async function(id) {
             const fullName = document.querySelector(`[data-admin-user-name="${CSS.escape(id)}"]`)?.value || '';
             const phone = document.querySelector(`[data-admin-user-phone="${CSS.escape(id)}"]`)?.value || '';
+            const emailInput = document.querySelector(`[data-admin-user-email-value="${CSS.escape(id)}"]`);
+            const body = { action: 'admin-user-update', id, fullName, phone };
+            if (emailInput && window.portalMasterAdmin) body.email = emailInput.value;
             try {
-                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-update', id, fullName, phone }) });
+                await portalApi('', { method: 'POST', body: JSON.stringify(body) });
                 window.showToast('Dados da conta atualizados.');
                 await window.loadAdminUsers();
             } catch (error) { window.showToast(error.message); }
