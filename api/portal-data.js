@@ -829,6 +829,40 @@ module.exports = async function handler(req, res) {
           }))
         });
       }
+      if (type === 'admin-summary') {
+        if (!await requireAdmin(req, res)) return;
+        const [users, offers] = await Promise.all([readList(USERS_KEY), readList(OFFERS_KEY)]);
+        const now = Date.now();
+        const recentCutoff = now - 30 * 24 * 60 * 60 * 1000;
+        const createdRecently = (item) => {
+          const createdAt = Date.parse(item.createdAt || '');
+          return Number.isFinite(createdAt) && createdAt >= recentCutoff && createdAt <= now;
+        };
+        const activeUser = (user) => user.status !== 'disabled';
+        const activeOffer = (offer) => !['sold', 'deleted', 'paused'].includes(offer.status);
+        const activeCount = (predicate) => offers.filter((offer) => activeOffer(offer) && predicate(offer)).length;
+        return send(res, 200, {
+          snapshotAt: new Date(now).toISOString(),
+          users: {
+            total: users.length,
+            active: users.filter(activeUser).length,
+            disabled: users.filter((user) => user.status === 'disabled').length,
+            basic: users.filter((user) => user.role !== 'admin').length,
+            admins: users.filter((user) => user.role === 'admin' && activeUser(user)).length,
+            createdLast30Days: users.filter(createdRecently).length
+          },
+          offers: {
+            total: offers.length,
+            active: offers.filter(activeOffer).length,
+            paused: offers.filter((offer) => offer.status === 'paused').length,
+            sold: offers.filter((offer) => offer.status === 'sold').length,
+            deleted: offers.filter((offer) => offer.status === 'deleted').length,
+            books: activeCount((offer) => offer.category !== 'uniform'),
+            uniforms: activeCount((offer) => offer.category === 'uniform'),
+            createdLast30Days: offers.filter(createdRecently).length
+          }
+        });
+      }
       if (type === 'admin-password-reset-requests') {
         if (!requireMasterAdmin(req, res)) return;
         const users = await readList(USERS_KEY);

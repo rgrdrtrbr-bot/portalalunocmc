@@ -1130,11 +1130,41 @@
                         <button type="button" onclick="showBookAdminTab('users')" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Ver pedidos</button>
                     </div>
                 </div>
-                <div class="mb-4 flex gap-2">
-                    <button type="button" onclick="showBookAdminTab('offers')" id="book-admin-tab-offers" class="rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white">Anúncios</button>
+                <div class="mb-4 flex flex-wrap gap-2">
+                    <button type="button" onclick="showBookAdminTab('summary')" id="book-admin-tab-summary" class="rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white">Visão geral</button>
+                    <button type="button" onclick="showBookAdminTab('offers')" id="book-admin-tab-offers" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700">Anúncios</button>
                     <button type="button" onclick="showBookAdminTab('users')" id="book-admin-tab-users" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700">Contas <span id="admin-password-reset-count" class="hidden ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white"></span></button>
                 </div>
-                <div id="book-admin-offers-panel">
+                <section id="book-admin-summary-panel" class="space-y-4" aria-labelledby="book-admin-summary-title">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h4 id="book-admin-summary-title" class="text-sm font-extrabold text-slate-900">Acompanhamento do portal</h4>
+                            <p id="admin-summary-updated" class="mt-1 text-[11px] text-slate-500" aria-live="polite">Carregando indicadores…</p>
+                        </div>
+                        <button type="button" onclick="loadAdminSummary()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700">Atualizar indicadores</button>
+                    </div>
+                    <p id="admin-summary-status" class="text-xs text-slate-600" role="status" aria-live="polite"></p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <article class="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-blue-800">Contas de usuários</p>
+                            <p id="admin-summary-users-total" class="mt-1 text-3xl font-black text-slate-900">—</p>
+                            <p id="admin-summary-users-detail" class="mt-1 text-xs text-slate-600">Ativas: — · Básicas: — · Administradores: — · Desativadas: —</p>
+                            <p id="admin-summary-users-recent" class="mt-1 text-xs text-slate-600">Novas nos últimos 30 dias: —</p>
+                        </article>
+                        <article class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                            <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Anúncios ativos</p>
+                            <p id="admin-summary-offers-active" class="mt-1 text-3xl font-black text-slate-900">—</p>
+                            <p id="admin-summary-offers-detail" class="mt-1 text-xs text-slate-600">Livros: — · Fardamentos: —</p>
+                            <p id="admin-summary-offers-recent" class="mt-1 text-xs text-slate-600">Novos nos últimos 30 dias: —</p>
+                        </article>
+                    </div>
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <h5 class="text-xs font-extrabold text-slate-800">Situação dos anúncios</h5>
+                        <p id="admin-summary-offers-status" class="mt-2 text-xs leading-6 text-slate-600">Ativos: — · Pausados: — · Vendidos: — · Excluídos: —</p>
+                    </div>
+                    <p class="text-[11px] leading-5 text-slate-500">Indicadores agregados, sem exibir dados pessoais. “Contas” representa usuários cadastrados no portal; não equivale necessariamente ao número de alunos ou de visitas.</p>
+                </section>
+                <div id="book-admin-offers-panel" class="hidden">
                     <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
                 </div>
                 <div id="book-admin-users-panel" class="hidden space-y-4">
@@ -2097,18 +2127,46 @@
         };
 
         window.showBookAdminTab = async function(tab) {
-            const users = tab === 'users';
-            document.getElementById('book-admin-offers-panel').classList.toggle('hidden', users);
-            document.getElementById('book-admin-users-panel').classList.toggle('hidden', !users);
-            document.getElementById('book-admin-tab-offers').className = users
-                ? 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700'
-                : 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white';
-            document.getElementById('book-admin-tab-users').className = users
-                ? 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white'
-                : 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700';
-            if (users) {
+            const activeTab = ['summary', 'offers', 'users'].includes(tab) ? tab : 'summary';
+            window.bookAdminTab = activeTab;
+            document.getElementById('book-admin-summary-panel').classList.toggle('hidden', activeTab !== 'summary');
+            document.getElementById('book-admin-offers-panel').classList.toggle('hidden', activeTab !== 'offers');
+            document.getElementById('book-admin-users-panel').classList.toggle('hidden', activeTab !== 'users');
+            for (const key of ['summary', 'offers', 'users']) {
+                const button = document.getElementById(`book-admin-tab-${key}`);
+                if (!button) continue;
+                button.className = activeTab === key
+                    ? 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white'
+                    : 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700';
+            }
+            if (activeTab === 'summary') await window.loadAdminSummary();
+            if (activeTab === 'users') {
                 await window.loadAdminUsers();
                 if (window.portalMasterAdmin) await window.loadAdminPasswordResetRequests();
+            }
+        };
+
+        window.loadAdminSummary = async function() {
+            const status = document.getElementById('admin-summary-status');
+            const updated = document.getElementById('admin-summary-updated');
+            if (!status || !window.portalAdminAuthenticated) return;
+            status.textContent = 'Atualizando indicadores…';
+            try {
+                const summary = await portalApi('?type=admin-summary');
+                const number = value => Number(value || 0).toLocaleString('pt-BR');
+                document.getElementById('admin-summary-users-total').textContent = number(summary.users?.total);
+                document.getElementById('admin-summary-users-detail').textContent = `Ativas: ${number(summary.users?.active)} · Básicas: ${number(summary.users?.basic)} · Administradores: ${number(summary.users?.admins)} · Desativadas: ${number(summary.users?.disabled)}`;
+                document.getElementById('admin-summary-users-recent').textContent = `Novas nos últimos 30 dias: ${number(summary.users?.createdLast30Days)}`;
+                document.getElementById('admin-summary-offers-active').textContent = number(summary.offers?.active);
+                document.getElementById('admin-summary-offers-detail').textContent = `Livros: ${number(summary.offers?.books)} · Fardamentos: ${number(summary.offers?.uniforms)}`;
+                document.getElementById('admin-summary-offers-recent').textContent = `Novos nos últimos 30 dias: ${number(summary.offers?.createdLast30Days)}`;
+                document.getElementById('admin-summary-offers-status').textContent = `Ativos: ${number(summary.offers?.active)} · Pausados: ${number(summary.offers?.paused)} · Vendidos: ${number(summary.offers?.sold)} · Excluídos: ${number(summary.offers?.deleted)}`;
+                if (updated && summary.snapshotAt) {
+                    updated.textContent = `Atualizado em ${new Date(summary.snapshotAt).toLocaleString('pt-BR')}`;
+                }
+                status.textContent = '';
+            } catch (error) {
+                status.textContent = error.message || 'Não foi possível carregar os indicadores. Tente novamente.';
             }
         };
 
@@ -3895,6 +3953,10 @@
                 const sessionLabel = document.getElementById('book-admin-session-label');
                 if (sessionLabel) sessionLabel.textContent = window.portalMasterAdmin ? 'Sessão master ativa neste navegador.' : 'Sessão de administrador delegado ativa neste navegador.';
                 renderManageAllOffersList();
+                if (!window.bookAdminTab) {
+                    window.bookAdminTab = 'summary';
+                    void window.showBookAdminTab('summary');
+                }
                 const resetRequestsPanel = document.getElementById('admin-password-reset-requests');
                 if (resetRequestsPanel) resetRequestsPanel.classList.toggle('hidden', !window.portalMasterAdmin);
                 if (window.portalMasterAdmin) {
