@@ -39,6 +39,9 @@ configurá-los. Não reutilize o token antigo.
 - O master pode consultar, criar, editar, desativar, reativar e excluir contas
   básicas. A exclusão permanente da conta remove também os anúncios associados
   em uma operação atômica. As rotas não retornam hashes nem sais de senha.
+- O endpoint `GET /api/portal-data?type=admin-summary` exige sessão administrativa
+  e retorna somente totais agregados de contas e anúncios, sem nomes, contatos,
+  credenciais ou identificadores. A leitura não grava nem altera dados no Redis.
 - Operações de alteração nos arrays JSON são executadas com scripts Lua no Redis,
   evitando a sequência de leitura e gravação concorrente que podia perder ofertas.
 - O formato e as chaves existentes dos anúncios e do mural são preservados.
