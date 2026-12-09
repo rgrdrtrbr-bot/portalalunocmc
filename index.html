@@ -944,11 +944,12 @@
                 <div id="user-email-field" class="hidden">
                     <label for="user-email" class="block text-xs font-bold text-slate-700 uppercase mb-1">E-mail (opcional)</label>
                     <input id="user-email" type="email" autocomplete="email" maxlength="254" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm" placeholder="voce@exemplo.com">
-                    <p class="mt-1 text-xs text-slate-500">Usado pelo administrador para localizar sua conta; não aparece nos anúncios e não substitui o telefone no login.</p>
+                    <p class="mt-1 text-xs text-slate-500">É opcional, não aparece nos anúncios e também pode ser usado para entrar no portal.</p>
                 </div>
                 <div>
-                    <label for="user-phone" class="block text-xs font-bold text-slate-700 uppercase mb-1">Telefone com DDD</label>
-                    <input id="user-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="Ex.: 41999998888" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
+                    <label id="user-phone-label" for="user-phone" class="block text-xs font-bold text-slate-700 uppercase mb-1">E-mail ou telefone com DDD</label>
+                    <input id="user-phone" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="E-mail ou telefone com DDD" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
+                    <p id="user-identifier-hint" class="mt-1 text-xs text-slate-500">Para solicitar redefinição de senha, informe o telefone cadastrado com DDD.</p>
                 </div>
                 <div>
                     <label for="user-password" class="block text-xs font-bold text-slate-700 uppercase mb-1">Senha</label>
@@ -1561,17 +1562,24 @@
             const fullNameInput = document.getElementById('user-fullname');
             const emailInput = document.getElementById('user-email');
             const consentInput = document.getElementById('user-public-contact-consent');
+            const identifierLabel = document.getElementById('user-phone-label');
+            const identifierInput = document.getElementById('user-phone');
             fullNameInput.required = registering;
             fullNameInput.disabled = !registering;
             emailInput.disabled = !registering;
             consentInput.disabled = !registering;
+            identifierLabel.textContent = registering ? 'Telefone com DDD' : 'E-mail ou telefone com DDD';
+            identifierInput.placeholder = registering ? 'Ex.: 41999998888' : 'E-mail ou telefone com DDD';
+            identifierInput.setAttribute('inputmode', registering ? 'tel' : 'email');
+            identifierInput.setAttribute('autocomplete', registering ? 'tel' : 'username');
+            document.getElementById('user-identifier-hint').classList.toggle('hidden', registering);
             document.getElementById('user-auth-privacy').classList.toggle('hidden', !registering);
             document.getElementById('user-password-hint').classList.toggle('hidden', !registering);
             document.getElementById('user-forgot-password').classList.toggle('hidden', registering);
             document.getElementById('user-password').setAttribute('autocomplete', registering ? 'new-password' : 'current-password');
             document.getElementById('user-password').setAttribute('minlength', registering ? '12' : '1');
             document.getElementById('user-auth-heading').textContent = registering ? 'Criar conta' : 'Acesse sua conta';
-            document.getElementById('user-auth-description').textContent = registering ? 'Informe seu nome, telefone, e-mail opcional e crie uma senha.' : 'Entre para anunciar e acompanhar seus livros e fardamentos.';
+            document.getElementById('user-auth-description').textContent = registering ? 'Informe seu nome, telefone, e-mail opcional e crie uma senha.' : 'Entre com o e-mail cadastrado ou telefone com DDD e sua senha.';
             document.getElementById('user-auth-submit').textContent = registering ? 'Criar conta' : 'Entrar';
             document.getElementById('user-auth-toggle').textContent = registering ? 'Já tenho uma conta' : 'Ainda não tenho conta';
             document.getElementById('user-auth-status').classList.add('hidden');
@@ -1588,6 +1596,12 @@
             if (!phone) {
                 status.className = 'text-sm text-amber-800';
                 status.textContent = 'Informe o telefone cadastrado com DDD para solicitar o reset.';
+                document.getElementById('user-phone').focus();
+                return;
+            }
+            if (phone.includes('@')) {
+                status.className = 'text-sm text-amber-800';
+                status.textContent = 'Para redefinir a senha, informe o telefone cadastrado com DDD.';
                 document.getElementById('user-phone').focus();
                 return;
             }
@@ -1620,11 +1634,11 @@
                 return;
             }
             const registering = window.portalUserAuthMode === 'register';
-            const phone = document.getElementById('user-phone').value;
+            const identifier = document.getElementById('user-phone').value.trim();
             const password = document.getElementById('user-password').value;
             const body = registering
-                ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), email: document.getElementById('user-email').value.trim(), phone, password, consent: document.getElementById('user-public-contact-consent').checked }
-                : { action: 'user-login', phone, password };
+                ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), email: document.getElementById('user-email').value.trim(), phone: identifier, password, consent: document.getElementById('user-public-contact-consent').checked }
+                : { action: 'user-login', identifier, password };
             submit.disabled = true;
             const originalSubmitText = submit.textContent;
             submit.textContent = registering ? 'Criando conta…' : 'Verificando acesso…';

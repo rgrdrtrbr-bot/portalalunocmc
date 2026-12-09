@@ -575,11 +575,17 @@ async function handleUserLogin(req, res, body) {
   if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
   if (!(await rateLimit(req, 'user-login', 10, 15 * 60))) return send(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' });
-  const phone = normalizePhone(body?.phone);
+  const rawIdentifier = cleanText(body?.identifier ?? body?.phone, 254);
+  const isEmail = rawIdentifier.includes('@');
+  const email = isEmail ? normalizeEmail(rawIdentifier) : '';
+  const phone = isEmail ? '' : normalizePhone(rawIdentifier);
   const password = typeof body?.password === 'string' ? body.password : '';
   const users = await readList(USERS_KEY);
-  const user = users.find((item) => item.phone === phone);
-  if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
+  const matches = isEmail
+    ? (email ? users.filter((item) => normalizeEmail(item.email) === email) : [])
+    : (phone ? users.filter((item) => item.phone === phone) : []);
+  const user = matches.length === 1 ? matches[0] : null;
+  if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'E-mail, telefone ou senha inválidos.' });
   const authVersion = Number(user.authVersion) || 0;
   res.setHeader('Set-Cookie', createUserCookie(user.id, authVersion));
   return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true } });
