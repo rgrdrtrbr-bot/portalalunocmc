@@ -69,6 +69,7 @@ local raw = redis.call('GET', KEYS[1])
 local users = raw and cjson.decode(raw) or {}
 for _, user in ipairs(users) do
   if user.phone == ARGV[1] then return 0 end
+  if ARGV[3] ~= '' and user.email == ARGV[3] then return -1 end
 end
 table.insert(users, cjson.decode(ARGV[2]))
 redis.call('SET', KEYS[1], cjson.encode(users))
@@ -96,13 +97,16 @@ const UPDATE_USER_PROFILE = `
 local raw = redis.call('GET', KEYS[1])
 if not raw then return -1 end
 local users = cjson.decode(raw)
+local email = ARGV[4] or ''
 for _, user in ipairs(users) do
   if user.phone == ARGV[3] and tostring(user.id) ~= ARGV[1] then return -2 end
+  if email ~= '' and email ~= '__KEEP__' and user.email == email and tostring(user.id) ~= ARGV[1] then return -3 end
 end
 for i, user in ipairs(users) do
   if tostring(user.id) == ARGV[1] then
     user.fullName = ARGV[2]
     user.phone = ARGV[3]
+    if email ~= '__KEEP__' then user.email = email ~= '' and email or nil end
     users[i] = user
     redis.call('SET', KEYS[1], cjson.encode(users))
     return 1
@@ -403,6 +407,12 @@ function normalizePhone(value) {
   return phone.length >= 10 && phone.length <= 15 ? phone : '';
 }
 
+function normalizeEmail(value) {
+  const email = cleanText(value, 254).toLowerCase();
+  if (!email) return '';
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
 }
@@ -545,15 +555,17 @@ async function handleUserRegister(req, res, body) {
   if (!(await rateLimit(req, 'user-register', 5, 60 * 60))) return send(res, 429, { error: 'Muitas tentativas de cadastro. Tente novamente mais tarde.' });
   const fullName = cleanText(body?.fullName, 100);
   const phone = normalizePhone(body?.phone);
+  const email = normalizeEmail(body?.email);
   const password = typeof body?.password === 'string' ? body.password : '';
-  if (fullName.length < 3 || !phone || password.length < 12 || password.length > 128 || body?.consent !== true) {
-    return send(res, 400, { error: 'Confira nome, telefone, senha de pelo menos 12 caracteres e aceite o aviso de contato público.' });
+  if (fullName.length < 3 || !phone || email === null || password.length < 12 || password.length > 128 || body?.consent !== true) {
+    return send(res, 400, { error: 'Confira nome, telefone, e-mail, senha de pelo menos 12 caracteres e aceite o aviso de contato público.' });
   }
   const { salt, hash } = hashPassword(password);
   const now = new Date().toISOString();
-  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', role: 'basic', consentAt: now, createdAt: now };
-  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
-  if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  const user = { id: crypto.randomUUID(), fullName, phone, ...(email ? { email } : {}), passwordSalt: salt, passwordHash: hash, status: 'active', role: 'basic', consentAt: now, createdAt: now };
+  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user), email]));
+  if (created === 0) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  if (created === -1) return send(res, 409, { error: 'Esse e-mail já está associado a outra conta.' });
   res.setHeader('Set-Cookie', createUserCookie(user.id));
   return send(res, 201, { ok: true, user: { id: user.id, fullName, phone } });
 }
@@ -630,15 +642,17 @@ async function handleAdminUserCreate(req, res, body) {
   if (!(await rateLimit(req, 'admin-user-create', 10, 60 * 60))) return send(res, 429, { error: 'Limite de criação de contas atingido. Tente mais tarde.' });
   const fullName = cleanText(body?.fullName, 100);
   const phone = normalizePhone(body?.phone);
+  const email = normalizeEmail(body?.email);
   const password = typeof body?.password === 'string' ? body.password : '';
-  if (fullName.length < 3 || !phone || password.length < 12 || password.length > 128) {
-    return send(res, 400, { error: 'Informe nome, telefone e senha inicial de 12 a 128 caracteres.' });
+  if (fullName.length < 3 || !phone || email === null || password.length < 12 || password.length > 128) {
+    return send(res, 400, { error: 'Informe nome, telefone, e-mail válido e senha inicial de 12 a 128 caracteres.' });
   }
   const { salt, hash } = hashPassword(password);
   const now = new Date().toISOString();
-  const user = { id: crypto.randomUUID(), fullName, phone, passwordSalt: salt, passwordHash: hash, status: 'active', consentAt: null, createdAt: now, createdByAdmin: true };
-  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user)]));
-  if (created !== 1) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  const user = { id: crypto.randomUUID(), fullName, phone, ...(email ? { email } : {}), passwordSalt: salt, passwordHash: hash, status: 'active', consentAt: null, createdAt: now, createdByAdmin: true };
+  const created = Number(await redisCommand(['EVAL', REGISTER_USER, '1', USERS_KEY, phone, JSON.stringify(user), email]));
+  if (created === 0) return send(res, 409, { error: 'Já existe uma conta com esse telefone.' });
+  if (created === -1) return send(res, 409, { error: 'Esse e-mail já está associado a outra conta.' });
   return send(res, 201, { ok: true, user: { id: user.id, fullName, phone, status: 'active', createdAt: now } });
 }
 
@@ -647,9 +661,13 @@ async function handleAdminUserUpdate(req, res, body) {
   const id = cleanText(body?.id, 100);
   const fullName = cleanText(body?.fullName, 100);
   const phone = normalizePhone(body?.phone);
-  if (!id || fullName.length < 3 || !phone) return send(res, 400, { error: 'Confira nome e telefone.' });
-  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, id, fullName, phone]));
+  const hasEmail = Object.prototype.hasOwnProperty.call(body || {}, 'email');
+  if (hasEmail && !isMasterAdmin(req)) return send(res, 403, { error: 'Somente o administrador master pode alterar o e-mail da conta.' });
+  const email = hasEmail ? normalizeEmail(body?.email) : '__KEEP__';
+  if (!id || fullName.length < 3 || !phone || email === null) return send(res, 400, { error: 'Confira nome, telefone e e-mail.' });
+  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, id, fullName, phone, email]));
   if (result === -2) return send(res, 409, { error: 'Esse telefone já pertence a outra conta.' });
+  if (result === -3) return send(res, 409, { error: 'Esse e-mail já está associado a outra conta.' });
   if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
   return send(res, 200, { ok: true });
 }
@@ -797,10 +815,11 @@ module.exports = async function handler(req, res) {
       if (type === 'admin-users') {
         if (!await requireAdmin(req, res)) return;
         const users = await readList(USERS_KEY);
+        const masterAdmin = isMasterAdmin(req);
         return send(res, 200, {
-          isMasterAdmin: isMasterAdmin(req),
-          items: users.map(({ id, fullName, phone, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword }) => ({
-            id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
+          isMasterAdmin: masterAdmin,
+          items: users.map(({ id, fullName, phone, email, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword }) => ({
+            id, fullName, phone, ...(masterAdmin ? { email: email || '' } : {}), status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
           }))
         });
       }
