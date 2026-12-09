@@ -957,7 +957,29 @@
                 <div id="user-auth-status" class="hidden text-sm" role="status" aria-live="polite"></div>
                 <button id="user-auth-submit" type="submit" class="w-full bg-cmcBlue hover:bg-slate-800 text-white py-3.5 rounded-xl font-bold text-sm">Entrar</button>
             </form>
+            <button id="user-forgot-password" type="button" onclick="submitPortalPasswordResetRequest()" class="mt-4 text-sm font-bold text-cmcBlue underline">Esqueci a senha</button>
             <button id="user-auth-toggle" type="button" onclick="togglePortalUserAuthMode()" class="mt-4 text-sm font-bold text-cmcBlue underline">Ainda não tenho conta</button>
+        </div>
+    </div>
+
+    <div id="user-password-change-modal" class="fixed inset-0 z-[70] bg-slate-900/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-200">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 bg-amber-50 px-3 py-1 rounded-md">Ação necessária</span>
+            <h3 class="text-2xl font-extrabold text-slate-900 mt-3">Crie sua nova senha</h3>
+            <p class="text-sm text-slate-600 mt-2 mb-5">Use a senha temporária recebida do administrador para criar uma senha pessoal com pelo menos 12 caracteres antes de continuar.</p>
+            <form onsubmit="submitPortalUserPasswordChange(event)" class="space-y-3">
+                <label class="block text-xs font-bold text-slate-700">Senha temporária ou atual
+                    <input id="user-password-current" type="password" autocomplete="current-password" required maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                </label>
+                <label class="block text-xs font-bold text-slate-700">Nova senha
+                    <input id="user-password-new" type="password" autocomplete="new-password" required minlength="12" maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                </label>
+                <label class="block text-xs font-bold text-slate-700">Confirme a nova senha
+                    <input id="user-password-confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm">
+                </label>
+                <p id="user-password-change-status" class="hidden text-sm" role="status" aria-live="polite"></p>
+                <button id="user-password-change-submit" type="submit" class="w-full rounded-xl bg-cmcBlue px-4 py-3.5 text-sm font-bold text-white">Salvar nova senha e continuar</button>
+            </form>
         </div>
     </div>
 
@@ -1096,14 +1118,28 @@
                     <p id="book-admin-session-label" class="text-xs font-semibold text-emerald-800">Sessão administrativa ativa neste navegador.</p>
                     <button type="button" onclick="logoutBookAdmin()" class="text-xs font-bold text-slate-600 underline">Sair</button>
                 </div>
+                <div id="admin-reset-request-alert" class="hidden mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3" role="status" aria-live="polite">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p id="admin-reset-request-alert-text" class="text-xs font-bold text-amber-950"></p>
+                        <button type="button" onclick="showBookAdminTab('users')" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Ver pedidos</button>
+                    </div>
+                </div>
                 <div class="mb-4 flex gap-2">
                     <button type="button" onclick="showBookAdminTab('offers')" id="book-admin-tab-offers" class="rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white">Anúncios</button>
-                    <button type="button" onclick="showBookAdminTab('users')" id="book-admin-tab-users" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700">Contas</button>
+                    <button type="button" onclick="showBookAdminTab('users')" id="book-admin-tab-users" class="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700">Contas <span id="admin-password-reset-count" class="hidden ml-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] text-white"></span></button>
                 </div>
                 <div id="book-admin-offers-panel">
                     <div id="manage-all-offers-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
                 </div>
                 <div id="book-admin-users-panel" class="hidden space-y-4">
+                    <section id="admin-password-reset-requests" class="hidden rounded-2xl border border-amber-300 bg-amber-50 p-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <h4 class="text-sm font-extrabold text-amber-950">Pedidos de redefinição de senha</h4>
+                            <button type="button" onclick="loadAdminPasswordResetRequests()" class="text-xs font-bold text-amber-900 underline">Atualizar</button>
+                        </div>
+                        <p id="admin-password-reset-requests-status" class="mt-1 text-xs text-amber-900" role="status" aria-live="polite">Carregando pedidos…</p>
+                        <div id="admin-password-reset-requests-list" class="mt-3 space-y-2"></div>
+                    </section>
                     <form onsubmit="submitAdminUserCreate(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <label class="text-xs font-semibold text-slate-700">Nome completo
                             <input id="admin-new-user-name" required minlength="3" maxlength="100" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
@@ -1120,6 +1156,15 @@
                         </div>
                     </form>
                     <p class="text-xs text-slate-500">Novas contas começam com acesso básico. Para delegar: crie a conta do responsável e, na lista, escolha “Delegar como administrador”. Só o master pode conceder ou revogar esse perfil.</p>
+                    <p class="text-xs text-amber-800">As contas deste portal são identificadas pelo telefone cadastrado; e-mail não é armazenado nem pode ser usado para localizar ou recuperar uma conta. O reset de senha fica restrito ao administrador master.</p>
+                    <div id="admin-reset-password-result" class="hidden rounded-xl border border-amber-300 bg-amber-50 p-4" role="status" aria-live="polite">
+                        <p class="text-xs font-bold text-amber-950">Senha temporária — copie e entregue ao usuário por canal privado. Ela será exibida somente agora.</p>
+                        <div class="mt-2 flex gap-2">
+                            <input id="admin-reset-password-value" type="text" readonly autocomplete="off" class="min-w-0 flex-1 rounded-lg border border-amber-300 bg-white px-3 py-2 font-mono text-sm">
+                            <button type="button" onclick="copyAdminTemporaryPassword()" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Copiar</button>
+                        </div>
+                        <button type="button" onclick="dismissAdminTemporaryPassword()" class="mt-2 text-xs font-bold text-amber-950 underline">Fechar e ocultar</button>
+                    </div>
                     <div id="admin-users-list" class="space-y-3 max-h-96 overflow-y-auto pr-1"></div>
                 </div>
             </div>
@@ -1417,6 +1462,7 @@
             window.portalMasterAdmin = offersResult.isMasterAdmin === true;
             window.portalCurrentUser = offersResult.currentUser || null;
             window.portalAccountsEnabled = offersResult.accountsEnabled === true;
+            if (window.portalCurrentUser?.mustChangePassword) window.showPortalPasswordChangeModal();
             localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
             window.updatePortalAccountUI();
             const muralItems = Array.isArray(muralResult.items) && muralResult.items.length
@@ -1445,6 +1491,7 @@
                 window.portalAdminAuthenticated = result.isAdmin === true;
                 window.portalMasterAdmin = result.isMasterAdmin === true;
                 window.portalAccountsEnabled = result.accountsEnabled === true;
+                if (window.portalCurrentUser?.mustChangePassword) window.showPortalPasswordChangeModal();
                 localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
                 window.updatePortalAccountUI();
                 window.renderBooksCatalog();
@@ -1495,6 +1542,7 @@
             document.getElementById('user-fullname').required = registering;
             document.getElementById('user-auth-privacy').classList.toggle('hidden', !registering);
             document.getElementById('user-password-hint').classList.toggle('hidden', !registering);
+            document.getElementById('user-forgot-password').classList.toggle('hidden', registering);
             document.getElementById('user-password').setAttribute('autocomplete', registering ? 'new-password' : 'current-password');
             document.getElementById('user-password').setAttribute('minlength', registering ? '12' : '1');
             document.getElementById('user-auth-heading').textContent = registering ? 'Criar conta' : 'Acesse sua conta';
@@ -1506,6 +1554,32 @@
 
         window.togglePortalUserAuthMode = function() {
             window.setPortalUserAuthMode(window.portalUserAuthMode === 'register' ? 'login' : 'register');
+        };
+
+        window.submitPortalPasswordResetRequest = async function() {
+            const status = document.getElementById('user-auth-status');
+            const phone = document.getElementById('user-phone').value.trim();
+            status.classList.remove('hidden');
+            if (!phone) {
+                status.className = 'text-sm text-amber-800';
+                status.textContent = 'Informe o telefone cadastrado com DDD para solicitar o reset.';
+                document.getElementById('user-phone').focus();
+                return;
+            }
+            const button = document.getElementById('user-forgot-password');
+            button.disabled = true;
+            status.className = 'text-sm text-slate-600';
+            status.textContent = 'Registrando solicitação…';
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'user-password-reset-request', phone }) });
+                status.className = 'text-sm font-semibold text-emerald-800';
+                status.textContent = 'Aguarde o administrador resetar a sua senha.';
+            } catch (error) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = error.message || 'Não foi possível registrar a solicitação. Tente novamente mais tarde.';
+            } finally {
+                button.disabled = false;
+            }
         };
 
         window.submitPortalUserAuth = async function(event) {
@@ -1525,6 +1599,11 @@
                 const result = await portalApi('', { method: 'POST', body: JSON.stringify(body) });
                 window.portalCurrentUser = result.user;
                 document.getElementById('user-password').value = '';
+                if (result.user?.mustChangePassword) {
+                    window.closeUserAuthModal();
+                    window.showPortalPasswordChangeModal();
+                    return;
+                }
                 window.closeUserAuthModal();
                 await window.refreshPortalData();
                 if (window.pendingOfferBookId === '__uniform__') {
@@ -1545,6 +1624,57 @@
             } catch (error) {
                 status.className = 'text-sm text-rose-700';
                 status.textContent = error.message;
+            } finally {
+                submit.disabled = false;
+            }
+        };
+
+        window.showPortalPasswordChangeModal = function() {
+            const modal = document.getElementById('user-password-change-modal');
+            if (modal) modal.classList.remove('hidden');
+            document.getElementById('user-password-current')?.focus();
+        };
+
+        window.submitPortalUserPasswordChange = async function(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const status = document.getElementById('user-password-change-status');
+            const submit = document.getElementById('user-password-change-submit');
+            const currentPassword = document.getElementById('user-password-current').value;
+            const newPassword = document.getElementById('user-password-new').value;
+            const confirmation = document.getElementById('user-password-confirm').value;
+            if (newPassword !== confirmation) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = 'As novas senhas não coincidem.';
+                return;
+            }
+            submit.disabled = true;
+            status.className = 'text-sm text-slate-600';
+            status.textContent = 'Salvando sua nova senha…';
+            try {
+                await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'user-password-change', currentPassword, newPassword, confirmation }) });
+                if (window.portalCurrentUser) window.portalCurrentUser.mustChangePassword = false;
+                form.reset();
+                document.getElementById('user-password-change-modal').classList.add('hidden');
+                await window.refreshPortalData();
+                if (window.pendingOfferBookId === '__uniform__') {
+                    window.pendingOfferBookId = '';
+                    window.openUniformOfferModal();
+                } else if (window.pendingOfferBookId === '__outside__') {
+                    window.pendingOfferBookId = '';
+                    window.openOfferModal('book-other');
+                } else if (window.pendingOfferBookId === '__any__') {
+                    window.pendingOfferBookId = '';
+                    window.openOfferModal();
+                } else if (window.pendingOfferBookId) {
+                    const bookId = window.pendingOfferBookId;
+                    window.pendingOfferBookId = '';
+                    window.openOfferModalForBook(bookId);
+                }
+                window.showToast('Senha atualizada. Você já pode continuar usando o portal.');
+            } catch (error) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = error.message || 'Não foi possível atualizar a senha.';
             } finally {
                 submit.disabled = false;
             }
@@ -1926,7 +2056,54 @@
             document.getElementById('book-admin-tab-users').className = users
                 ? 'rounded-xl bg-cmcBlue px-4 py-2 text-xs font-bold text-white'
                 : 'rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700';
-            if (users) await window.loadAdminUsers();
+            if (users) {
+                await window.loadAdminUsers();
+                if (window.portalMasterAdmin) await window.loadAdminPasswordResetRequests();
+            }
+        };
+
+        window.loadAdminPasswordResetRequests = async function() {
+            const panel = document.getElementById('admin-password-reset-requests');
+            const list = document.getElementById('admin-password-reset-requests-list');
+            const status = document.getElementById('admin-password-reset-requests-status');
+            const count = document.getElementById('admin-password-reset-count');
+            const alert = document.getElementById('admin-reset-request-alert');
+            const alertText = document.getElementById('admin-reset-request-alert-text');
+            if (!panel || !list || !window.portalMasterAdmin) {
+                panel?.classList.add('hidden');
+                if (count) count.classList.add('hidden');
+                alert?.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            try {
+                const result = await portalApi('?type=admin-password-reset-requests');
+                const requests = Array.isArray(result.items) ? result.items : [];
+                if (count) {
+                    count.textContent = String(requests.length);
+                    count.classList.toggle('hidden', requests.length === 0);
+                }
+                if (alert && alertText) {
+                    alert.classList.toggle('hidden', requests.length === 0);
+                    alertText.textContent = requests.length === 1 ? 'Há 1 pedido de reset de senha aguardando.' : `Há ${requests.length} pedidos de reset de senha aguardando.`;
+                }
+                if (!requests.length) {
+                    status.textContent = 'Nenhum pedido pendente.';
+                    list.innerHTML = '';
+                    return;
+                }
+                status.textContent = `${requests.length} pedido(s) aguardando ação.`;
+                list.innerHTML = requests.map(item => {
+                    const requested = item.requestedAt ? new Date(item.requestedAt).toLocaleString('pt-BR') : 'horário indisponível';
+                    return `<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3">
+                        <div><p class="text-xs font-bold text-slate-900">${escapeHtml(item.fullName)}</p><p class="text-xs text-slate-600">Telefone: ${escapeHtml(item.phone)} · pedido em ${escapeHtml(requested)}</p></div>
+                        <button type="button" data-reset-request-user="${escapeHtml(item.id)}" data-reset-request-name="${escapeHtml(item.fullName)}" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Resetar senha</button>
+                    </article>`;
+                }).join('');
+                list.querySelectorAll('[data-reset-request-user]').forEach(button => button.addEventListener('click', () => window.resetAdminUserPassword(button.dataset.resetRequestUser, button.dataset.resetRequestName)));
+            } catch (error) {
+                status.textContent = error.message || 'Não foi possível consultar os pedidos.';
+            }
         };
 
         window.loadAdminUsers = async function() {
@@ -1951,6 +2128,7 @@
                             <p class="text-xs font-bold text-slate-800">${escapeHtml(disabled ? 'Desativada' : 'Ativa')} · ${escapeHtml(isDelegatedAdmin ? 'Administrador delegado' : 'Conta básica')} · criada em ${escapeHtml(created)}</p>
                             ${user.createdByAdmin ? '<span class="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-800">Criada pelo master</span>' : ''}
                         </div>
+                        ${user.mustChangePassword ? '<p class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">Aguardando troca da senha temporária</p>' : ''}
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <label class="text-[11px] font-semibold text-slate-600">Nome
                                 <input data-admin-user-name="${escapeHtml(user.id)}" value="${escapeHtml(user.fullName)}" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -1961,6 +2139,7 @@
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" data-admin-user-update="${escapeHtml(user.id)}" class="rounded-lg bg-blue-50 px-3 py-2 text-[11px] font-bold text-blue-800">Salvar dados</button>
+                            ${window.portalMasterAdmin ? `<button type="button" data-admin-user-reset-password="${escapeHtml(user.id)}" data-admin-user-reset-name="${escapeHtml(user.fullName)}" ${disabled ? 'disabled title="Reative a conta para redefinir a senha."' : ''} class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900 disabled:cursor-not-allowed disabled:opacity-50">Resetar senha</button>` : ''}
                             <button type="button" data-admin-user-status="${escapeHtml(user.id)}" data-next-status="${disabled ? 'active' : 'disabled'}" class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">${disabled ? 'Reativar conta' : 'Desativar conta'}</button>
                             ${window.portalMasterAdmin ? `<button type="button" data-admin-user-role="${escapeHtml(user.id)}" data-next-role="${isDelegatedAdmin ? 'basic' : 'admin'}" class="rounded-lg bg-violet-50 px-3 py-2 text-[11px] font-bold text-violet-900">${isDelegatedAdmin ? 'Revogar administração' : 'Delegar como administrador'}</button>` : ''}
                             <button type="button" data-admin-user-delete="${escapeHtml(user.id)}" data-admin-user-name-label="${escapeHtml(user.fullName)}" class="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-bold text-red-800">Excluir conta e anúncios</button>
@@ -1968,6 +2147,7 @@
                     </article>`;
                 }).join('');
                 list.querySelectorAll('[data-admin-user-update]').forEach(button => button.addEventListener('click', () => window.updateAdminUser(button.dataset.adminUserUpdate)));
+                list.querySelectorAll('[data-admin-user-reset-password]').forEach(button => button.addEventListener('click', () => window.resetAdminUserPassword(button.dataset.adminUserResetPassword, button.dataset.adminUserResetName)));
                 list.querySelectorAll('[data-admin-user-status]').forEach(button => button.addEventListener('click', () => window.setAdminUserStatus(button.dataset.adminUserStatus, button.dataset.nextStatus)));
                 list.querySelectorAll('[data-admin-user-role]').forEach(button => button.addEventListener('click', () => window.setAdminUserRole(button.dataset.adminUserRole, button.dataset.nextRole)));
                 list.querySelectorAll('[data-admin-user-delete]').forEach(button => button.addEventListener('click', () => window.deleteAdminUser(button.dataset.adminUserDelete, button.dataset.adminUserNameLabel)));
@@ -2009,6 +2189,42 @@
                 window.showToast('Dados da conta atualizados.');
                 await window.loadAdminUsers();
             } catch (error) { window.showToast(error.message); }
+        };
+
+        window.resetAdminUserPassword = async function(id, fullName) {
+            const first = `Redefinir a senha da conta de ${fullName}? Uma senha temporária será criada e as sessões anteriores serão encerradas.`;
+            if (!window.confirm(first)) return;
+            if (!window.confirm(`Confirmação final: resetar a senha de ${fullName}? A senha temporária será exibida uma única vez.`)) return;
+            try {
+                const result = await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'admin-user-password-reset', id }) });
+                const panel = document.getElementById('admin-reset-password-result');
+                const input = document.getElementById('admin-reset-password-value');
+                input.value = result.temporaryPassword;
+                panel.classList.remove('hidden');
+                input.focus();
+                input.select();
+                await window.loadAdminPasswordResetRequests();
+                window.showToast('Senha temporária criada. Copie e entregue por canal privado.');
+            } catch (error) {
+                window.showToast(error.message || 'Não foi possível redefinir a senha.');
+            }
+        };
+
+        window.copyAdminTemporaryPassword = async function() {
+            const input = document.getElementById('admin-reset-password-value');
+            try {
+                await navigator.clipboard.writeText(input.value);
+                window.showToast('Senha temporária copiada.');
+            } catch {
+                input.focus();
+                input.select();
+                window.showToast('Copie a senha selecionada.');
+            }
+        };
+
+        window.dismissAdminTemporaryPassword = function() {
+            document.getElementById('admin-reset-password-value').value = '';
+            document.getElementById('admin-reset-password-result').classList.add('hidden');
         };
 
         window.setAdminUserStatus = async function(id, status) {
@@ -3590,6 +3806,26 @@
                 const sessionLabel = document.getElementById('book-admin-session-label');
                 if (sessionLabel) sessionLabel.textContent = window.portalMasterAdmin ? 'Sessão master ativa neste navegador.' : 'Sessão de administrador delegado ativa neste navegador.';
                 renderManageAllOffersList();
+                const resetRequestsPanel = document.getElementById('admin-password-reset-requests');
+                if (resetRequestsPanel) resetRequestsPanel.classList.toggle('hidden', !window.portalMasterAdmin);
+                if (window.portalMasterAdmin) {
+                    window.loadAdminPasswordResetRequests();
+                    if (!window.adminPasswordResetTimer) {
+                        window.adminPasswordResetTimer = window.setInterval(() => {
+                            if (window.portalAdminAuthenticated && window.portalMasterAdmin) window.loadAdminPasswordResetRequests();
+                            else {
+                                window.clearInterval(window.adminPasswordResetTimer);
+                                window.adminPasswordResetTimer = null;
+                            }
+                        }, 30000);
+                    }
+                } else if (window.adminPasswordResetTimer) {
+                    window.clearInterval(window.adminPasswordResetTimer);
+                    window.adminPasswordResetTimer = null;
+                }
+            } else if (window.adminPasswordResetTimer) {
+                window.clearInterval(window.adminPasswordResetTimer);
+                window.adminPasswordResetTimer = null;
             }
         };
 

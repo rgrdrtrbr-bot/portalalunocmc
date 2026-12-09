@@ -75,6 +75,23 @@ redis.call('SET', KEYS[1], cjson.encode(users))
 return 1
 `;
 
+const REQUEST_USER_PASSWORD_RESET = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if user.phone == ARGV[1] and user.status ~= 'disabled' then
+    if not user.passwordResetRequestedAt then
+      user.passwordResetRequestedAt = ARGV[2]
+      users[i] = user
+      redis.call('SET', KEYS[1], cjson.encode(users))
+    end
+    return 1
+  end
+end
+return 0
+`;
+
 const UPDATE_USER_PROFILE = `
 local raw = redis.call('GET', KEYS[1])
 if not raw then return -1 end
@@ -102,6 +119,48 @@ for i, user in ipairs(users) do
   if tostring(user.id) == ARGV[1] then
     user.status = ARGV[2]
     user.updatedAt = ARGV[3]
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
+    return 1
+  end
+end
+return 0
+`;
+
+const RESET_USER_PASSWORD = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if tostring(user.id) == ARGV[1] then
+    if user.status == 'disabled' then return -1 end
+    user.passwordSalt = ARGV[2]
+    user.passwordHash = ARGV[3]
+    user.mustChangePassword = true
+    user.authVersion = (tonumber(user.authVersion) or 0) + 1
+    user.passwordResetAt = ARGV[4]
+    user.passwordResetRequestedAt = nil
+    user.updatedAt = ARGV[4]
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
+    return user.authVersion
+  end
+end
+return 0
+`;
+
+const CHANGE_USER_PASSWORD = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if tostring(user.id) == ARGV[1] then
+    if user.status == 'disabled' then return -1 end
+    if tostring(tonumber(user.authVersion) or 0) ~= ARGV[4] then return -2 end
+    user.passwordSalt = ARGV[2]
+    user.passwordHash = ARGV[3]
+    user.mustChangePassword = false
+    user.updatedAt = ARGV[5]
     users[i] = user
     redis.call('SET', KEYS[1], cjson.encode(users))
     return 1
@@ -278,6 +337,12 @@ function userSessionSignature(userId, expiresAt) {
   return crypto.createHmac('sha256', secret).update(`user:${userId}:${expiresAt}`).digest('base64url');
 }
 
+function versionedUserSessionSignature(userId, authVersion, expiresAt) {
+  const secret = process.env.BOOK_OFFERS_SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error('session_not_configured');
+  return crypto.createHmac('sha256', secret).update(`user:${userId}:${authVersion}:${expiresAt}`).digest('base64url');
+}
+
 function isMasterAdmin(req) {
   try {
     const value = parseCookies(req)[SESSION_COOKIE];
@@ -296,11 +361,11 @@ function isMasterAdmin(req) {
 async function isAdmin(req) {
   if (isMasterAdmin(req)) return true;
   if (!USER_ACCOUNTS_ENABLED) return false;
-  const id = currentUserId(req);
-  if (!id) return false;
+  const session = currentUserSession(req);
+  if (!session) return false;
   const users = await readList(USERS_KEY);
-  const user = users.find((item) => item.id === id);
-  return Boolean(user && user.status !== 'disabled' && user.role === 'admin');
+  const user = users.find((item) => item.id === session.id);
+  return Boolean(user && user.status !== 'disabled' && user.role === 'admin' && !user.mustChangePassword && (Number(user.authVersion) || 0) === session.authVersion);
 }
 
 function createAdminCookie() {
@@ -308,24 +373,29 @@ function createAdminCookie() {
   return `${SESSION_COOKIE}=${expiresAt}.${sessionSignature(expiresAt)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`;
 }
 
-function currentUserId(req) {
+function currentUserSession(req) {
   try {
     const value = parseCookies(req)[USER_SESSION_COOKIE];
     if (!value) return null;
-    const [userId, expiryText, providedSignature] = value.split('.');
+    const parts = value.split('.');
+    const legacy = parts.length === 3;
+    const [userId, versionOrExpiry, expiryOrSignature, signature] = parts;
+    const authVersion = legacy ? 0 : Number(versionOrExpiry);
+    const expiryText = legacy ? versionOrExpiry : expiryOrSignature;
+    const providedSignature = legacy ? expiryOrSignature : signature;
     const expiresAt = Number(expiryText);
-    if (!userId || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || !providedSignature) return null;
-    const expected = Buffer.from(userSessionSignature(userId, expiresAt));
+    if (!userId || !Number.isSafeInteger(authVersion) || authVersion < 0 || !Number.isSafeInteger(expiresAt) || expiresAt <= Date.now() || !providedSignature) return null;
+    const expected = Buffer.from(legacy ? userSessionSignature(userId, expiresAt) : versionedUserSessionSignature(userId, authVersion, expiresAt));
     const actual = Buffer.from(providedSignature);
-    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual) ? userId : null;
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual) ? { id: userId, authVersion } : null;
   } catch {
     return null;
   }
 }
 
-function createUserCookie(userId) {
+function createUserCookie(userId, authVersion = 0) {
   const expiresAt = Date.now() + 8 * 60 * 60 * 1000;
-  return `${USER_SESSION_COOKIE}=${userId}.${expiresAt}.${userSessionSignature(userId, expiresAt)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`;
+  return `${USER_SESSION_COOKIE}=${userId}.${authVersion}.${expiresAt}.${versionedUserSessionSignature(userId, authVersion, expiresAt)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=28800`;
 }
 
 function normalizePhone(value) {
@@ -348,12 +418,13 @@ function verifyPassword(password, salt, storedHash) {
 }
 
 async function findCurrentUser(req) {
-  const id = currentUserId(req);
-  if (!id) return null;
+  const session = currentUserSession(req);
+  if (!session) return null;
   const users = await readList(USERS_KEY);
-  const user = users.find((item) => item.id === id);
+  const user = users.find((item) => item.id === session.id);
   return user && user.status !== 'disabled'
-    ? { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic' }
+    && (Number(user.authVersion) || 0) === session.authVersion
+    ? { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true }
     : null;
 }
 
@@ -447,6 +518,7 @@ async function handleCreate(req, res, body) {
   if (!writesAllowed()) return send(res, 503, { error: 'Publicações estão desativadas neste ambiente de prévia.' });
   const user = USER_ACCOUNTS_ENABLED ? await findCurrentUser(req) : null;
   if (USER_ACCOUNTS_ENABLED && !user) return send(res, 401, { error: 'Entre ou crie uma conta para publicar um anúncio.' });
+  if (user?.mustChangePassword) return send(res, 403, { error: 'Troque sua senha temporária antes de publicar ou gerenciar anúncios.' });
   if (!(await rateLimit(req, 'create-offer', 8, 60 * 60))) {
     return send(res, 429, { error: 'Limite de anúncios atingido. Tente novamente mais tarde.' });
   }
@@ -496,8 +568,47 @@ async function handleUserLogin(req, res, body) {
   const users = await readList(USERS_KEY);
   const user = users.find((item) => item.phone === phone);
   if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Telefone ou senha inválidos.' });
-  res.setHeader('Set-Cookie', createUserCookie(user.id));
-  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic' } });
+  const authVersion = Number(user.authVersion) || 0;
+  res.setHeader('Set-Cookie', createUserCookie(user.id, authVersion));
+  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true } });
+}
+
+async function handleUserPasswordChange(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'A troca de senha está desativada neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-password-change', 8, 15 * 60))) return send(res, 429, { error: 'Muitas tentativas. Aguarde alguns minutos.' });
+
+  const session = currentUserSession(req);
+  if (!session) return send(res, 401, { error: 'Sua sessão expirou. Entre novamente.' });
+  const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+  const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+  const confirmation = typeof body?.confirmation === 'string' ? body.confirmation : '';
+  if (newPassword.length < 12 || newPassword.length > 128 || newPassword !== confirmation) {
+    return send(res, 400, { error: 'A nova senha deve ter de 12 a 128 caracteres e as duas digitações precisam ser iguais.' });
+  }
+
+  const users = await readList(USERS_KEY);
+  const user = users.find((item) => item.id === session.id && item.status !== 'disabled');
+  if (!user || (Number(user.authVersion) || 0) !== session.authVersion) return send(res, 401, { error: 'Sua sessão expirou. Entre novamente.' });
+  if (!verifyPassword(currentPassword, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'Senha temporária ou atual incorreta.' });
+
+  const { salt, hash } = hashPassword(newPassword);
+  const result = Number(await redisCommand(['EVAL', CHANGE_USER_PASSWORD, '1', USERS_KEY, user.id, salt, hash, String(session.authVersion), new Date().toISOString()]));
+  if (result !== 1) return send(res, 409, { error: 'A senha não foi alterada. Entre novamente e tente outra vez.' });
+  return send(res, 200, { ok: true });
+}
+
+async function handleUserPasswordResetRequest(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'Solicitações de reset estão desativadas neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-password-reset-request', 5, 60 * 60))) return send(res, 429, { error: 'Muitas solicitações. Tente novamente mais tarde.' });
+  const phone = normalizePhone(body?.phone);
+  if (!phone) return send(res, 400, { error: 'Informe o telefone cadastrado, com DDD.' });
+  await redisCommand(['EVAL', REQUEST_USER_PASSWORD_RESET, '1', USERS_KEY, phone, new Date().toISOString()]);
+  // Deliberately return the same response whether the phone exists or not.
+  return send(res, 200, { ok: true });
 }
 
 async function requireAdmin(req, res) {
@@ -541,6 +652,23 @@ async function handleAdminUserUpdate(req, res, body) {
   if (result === -2) return send(res, 409, { error: 'Esse telefone já pertence a outra conta.' });
   if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
   return send(res, 200, { ok: true });
+}
+
+async function handleAdminUserPasswordReset(req, res, body) {
+  if (!requireMasterAdmin(req, res)) return;
+  if (!(await rateLimit(req, 'admin-user-password-reset', 10, 60 * 60))) {
+    return send(res, 429, { error: 'Muitos resets de senha. Tente novamente mais tarde.' });
+  }
+  const id = cleanText(body?.id, 100);
+  if (!id) return send(res, 400, { error: 'Conta inválida.' });
+
+  const temporaryPassword = crypto.randomBytes(18).toString('base64url');
+  const { salt, hash } = hashPassword(temporaryPassword);
+  const now = new Date().toISOString();
+  const version = Number(await redisCommand(['EVAL', RESET_USER_PASSWORD, '1', USERS_KEY, id, salt, hash, now]));
+  if (version === -1) return send(res, 409, { error: 'Reative a conta antes de redefinir a senha.' });
+  if (!version) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true, temporaryPassword, mustChangePassword: true });
 }
 
 async function handleAdminUserStatus(req, res, body) {
@@ -589,6 +717,7 @@ async function handleOwnOfferStatus(req, res, body, status) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
   const user = await findCurrentUser(req);
   if (!user) return send(res, 401, { error: 'Entre na sua conta para gerenciar seus anúncios.' });
+  if (user.mustChangePassword) return send(res, 403, { error: 'Troque sua senha temporária antes de gerenciar anúncios.' });
   const id = cleanText(body?.id, 100);
   if (!id) return send(res, 400, { error: 'Identificador do anúncio inválido.' });
   const updatedAt = new Date().toISOString();
@@ -603,6 +732,7 @@ async function handleOwnOfferUpdate(req, res, body) {
   if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
   const user = await findCurrentUser(req);
   if (!user) return send(res, 401, { error: 'Entre na sua conta para editar seus anúncios.' });
+  if (user.mustChangePassword) return send(res, 403, { error: 'Troque sua senha temporária antes de editar anúncios.' });
   const id = cleanText(body?.id, 100);
   const offer = makeOffer({ ...(body?.offer || {}), parentName: user.fullName, whatsapp: user.phone });
   if (!id || !offer) return send(res, 400, { error: 'Confira os dados do anúncio.' });
@@ -658,6 +788,7 @@ module.exports = async function handler(req, res) {
         if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O gerenciamento de anúncios por conta ainda está desativado.' });
         const user = await findCurrentUser(req);
         if (!user) return send(res, 401, { error: 'Entre na sua conta para consultar seus anúncios.' });
+        if (user.mustChangePassword) return send(res, 403, { error: 'Troque sua senha temporária antes de consultar seus anúncios.' });
         const items = (await readList(OFFERS_KEY))
           .filter((offer) => offer.ownerUserId === user.id && offer.status !== 'deleted')
           .map(({ ownerUserId, ...offer }) => offer);
@@ -668,10 +799,18 @@ module.exports = async function handler(req, res) {
         const users = await readList(USERS_KEY);
         return send(res, 200, {
           isMasterAdmin: isMasterAdmin(req),
-          items: users.map(({ id, fullName, phone, status, role, createdAt, updatedAt, createdByAdmin }) => ({
-            id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true
+          items: users.map(({ id, fullName, phone, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword }) => ({
+            id, fullName, phone, status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
           }))
         });
+      }
+      if (type === 'admin-password-reset-requests') {
+        if (!requireMasterAdmin(req, res)) return;
+        const users = await readList(USERS_KEY);
+        const items = users
+          .filter((user) => user.status !== 'disabled' && Boolean(user.passwordResetRequestedAt))
+          .map(({ id, fullName, phone, passwordResetRequestedAt }) => ({ id, fullName, phone, requestedAt: passwordResetRequestedAt }));
+        return send(res, 200, { items });
       }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
       return send(res, 400, { error: 'Tipo de consulta inválido.' });
@@ -694,6 +833,9 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'POST' && body.action === 'user-register') return await handleUserRegister(req, res, body);
     if (req.method === 'POST' && body.action === 'user-login') return await handleUserLogin(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-password-change') return await handleUserPasswordChange(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-password-reset-request') return await handleUserPasswordResetRequest(req, res, body);
+    if (req.method === 'POST' && body.action === 'admin-user-password-reset') return await handleAdminUserPasswordReset(req, res, body);
     if (req.method === 'POST' && body.action === 'user-logout') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
       res.setHeader('Set-Cookie', `${USER_SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
