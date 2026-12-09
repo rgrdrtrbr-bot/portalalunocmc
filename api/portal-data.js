@@ -75,6 +75,23 @@ redis.call('SET', KEYS[1], cjson.encode(users))
 return 1
 `;
 
+const REQUEST_USER_PASSWORD_RESET = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local users = cjson.decode(raw)
+for i, user in ipairs(users) do
+  if user.phone == ARGV[1] and user.status ~= 'disabled' then
+    if not user.passwordResetRequestedAt then
+      user.passwordResetRequestedAt = ARGV[2]
+      users[i] = user
+      redis.call('SET', KEYS[1], cjson.encode(users))
+    end
+    return 1
+  end
+end
+return 0
+`;
+
 const UPDATE_USER_PROFILE = `
 local raw = redis.call('GET', KEYS[1])
 if not raw then return -1 end
@@ -122,6 +139,7 @@ for i, user in ipairs(users) do
     user.mustChangePassword = true
     user.authVersion = (tonumber(user.authVersion) or 0) + 1
     user.passwordResetAt = ARGV[4]
+    user.passwordResetRequestedAt = nil
     user.updatedAt = ARGV[4]
     users[i] = user
     redis.call('SET', KEYS[1], cjson.encode(users))
@@ -581,6 +599,18 @@ async function handleUserPasswordChange(req, res, body) {
   return send(res, 200, { ok: true });
 }
 
+async function handleUserPasswordResetRequest(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'Solicitações de reset estão desativadas neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-password-reset-request', 5, 60 * 60))) return send(res, 429, { error: 'Muitas solicitações. Tente novamente mais tarde.' });
+  const phone = normalizePhone(body?.phone);
+  if (!phone) return send(res, 400, { error: 'Informe o telefone cadastrado, com DDD.' });
+  await redisCommand(['EVAL', REQUEST_USER_PASSWORD_RESET, '1', USERS_KEY, phone, new Date().toISOString()]);
+  // Deliberately return the same response whether the phone exists or not.
+  return send(res, 200, { ok: true });
+}
+
 async function requireAdmin(req, res) {
   if (!sameOrigin(req)) { send(res, 403, { error: 'Origem inválida.' }); return false; }
   if (!writesAllowed()) { send(res, 503, { error: 'Administração desativada neste ambiente de prévia.' }); return false; }
@@ -774,6 +804,14 @@ module.exports = async function handler(req, res) {
           }))
         });
       }
+      if (type === 'admin-password-reset-requests') {
+        if (!requireMasterAdmin(req, res)) return;
+        const users = await readList(USERS_KEY);
+        const items = users
+          .filter((user) => user.status !== 'disabled' && Boolean(user.passwordResetRequestedAt))
+          .map(({ id, fullName, phone, passwordResetRequestedAt }) => ({ id, fullName, phone, requestedAt: passwordResetRequestedAt }));
+        return send(res, 200, { items });
+      }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
       return send(res, 400, { error: 'Tipo de consulta inválido.' });
     }
@@ -796,6 +834,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && body.action === 'user-register') return await handleUserRegister(req, res, body);
     if (req.method === 'POST' && body.action === 'user-login') return await handleUserLogin(req, res, body);
     if (req.method === 'POST' && body.action === 'user-password-change') return await handleUserPasswordChange(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-password-reset-request') return await handleUserPasswordResetRequest(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-user-password-reset') return await handleAdminUserPasswordReset(req, res, body);
     if (req.method === 'POST' && body.action === 'user-logout') {
       if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
