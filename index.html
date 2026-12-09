@@ -1558,7 +1558,13 @@
             const registering = mode === 'register';
             document.getElementById('user-fullname-field').classList.toggle('hidden', !registering);
             document.getElementById('user-email-field').classList.toggle('hidden', !registering);
-            document.getElementById('user-fullname').required = registering;
+            const fullNameInput = document.getElementById('user-fullname');
+            const emailInput = document.getElementById('user-email');
+            const consentInput = document.getElementById('user-public-contact-consent');
+            fullNameInput.required = registering;
+            fullNameInput.disabled = !registering;
+            emailInput.disabled = !registering;
+            consentInput.disabled = !registering;
             document.getElementById('user-auth-privacy').classList.toggle('hidden', !registering);
             document.getElementById('user-password-hint').classList.toggle('hidden', !registering);
             document.getElementById('user-forgot-password').classList.toggle('hidden', registering);
