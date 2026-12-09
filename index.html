@@ -936,7 +936,7 @@
             <span class="text-xs font-extrabold uppercase tracking-wider text-cmcBlue bg-blue-50 px-3 py-1 rounded-md">Conta do Portal</span>
             <h3 id="user-auth-heading" class="text-2xl font-extrabold text-slate-900 mt-3">Acesse sua conta</h3>
             <p id="user-auth-description" class="text-sm text-slate-600 mt-2 mb-5">Entre para anunciar e acompanhar seus livros.</p>
-            <form id="user-auth-form" onsubmit="submitPortalUserAuth(event)" class="space-y-4">
+            <form id="user-auth-form" novalidate onsubmit="submitPortalUserAuth(event)" class="space-y-4">
                 <div id="user-fullname-field" class="hidden">
                     <label for="user-fullname" class="block text-xs font-bold text-slate-700 uppercase mb-1">Nome completo</label>
                     <input id="user-fullname" type="text" autocomplete="name" maxlength="100" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm">
@@ -960,7 +960,7 @@
                     <label class="flex items-start gap-2 font-semibold"><input id="user-public-contact-consent" type="checkbox" class="mt-0.5"><span>Concordo com a exibição do meu nome e telefone nos anúncios que eu publicar.</span></label>
                 </div>
                 <div id="user-auth-status" class="hidden text-sm" role="status" aria-live="polite"></div>
-                <button id="user-auth-submit" type="submit" class="w-full bg-cmcBlue hover:bg-slate-800 text-white py-3.5 rounded-xl font-bold text-sm">Entrar</button>
+                <button id="user-auth-submit" type="submit" onclick="window.submitPortalUserAuth(event)" class="w-full bg-cmcBlue hover:bg-slate-800 text-white py-3.5 rounded-xl font-bold text-sm">Entrar</button>
             </form>
             <button id="user-forgot-password" type="button" onclick="submitPortalPasswordResetRequest()" class="mt-4 text-sm font-bold text-cmcBlue underline">Esqueci a senha</button>
             <button id="user-auth-toggle" type="button" onclick="togglePortalUserAuthMode()" class="mt-4 text-sm font-bold text-cmcBlue underline">Ainda não tenho conta</button>
@@ -1603,15 +1603,25 @@
 
         window.submitPortalUserAuth = async function(event) {
             event.preventDefault();
-            const registering = window.portalUserAuthMode === 'register';
+            const form = document.getElementById('user-auth-form');
             const status = document.getElementById('user-auth-status');
             const submit = document.getElementById('user-auth-submit');
+            if (submit.disabled) return;
+            if (!form.checkValidity()) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = 'Confira os campos obrigatórios e tente novamente.';
+                form.reportValidity();
+                return;
+            }
+            const registering = window.portalUserAuthMode === 'register';
             const phone = document.getElementById('user-phone').value;
             const password = document.getElementById('user-password').value;
             const body = registering
                 ? { action: 'user-register', fullName: document.getElementById('user-fullname').value.trim(), email: document.getElementById('user-email').value.trim(), phone, password, consent: document.getElementById('user-public-contact-consent').checked }
                 : { action: 'user-login', phone, password };
             submit.disabled = true;
+            const originalSubmitText = submit.textContent;
+            submit.textContent = registering ? 'Criando conta…' : 'Verificando acesso…';
             status.className = 'text-sm text-slate-600';
             status.textContent = 'Aguarde…';
             try {
@@ -1645,6 +1655,7 @@
                 status.textContent = error.message;
             } finally {
                 submit.disabled = false;
+                submit.textContent = originalSubmitText;
             }
         };
 
