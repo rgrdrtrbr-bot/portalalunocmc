@@ -2149,7 +2149,14 @@
         window.loadAdminSummary = async function() {
             const status = document.getElementById('admin-summary-status');
             const updated = document.getElementById('admin-summary-updated');
-            if (!status || !window.portalAdminAuthenticated) return;
+            if (!status) return;
+            if (!window.portalAdminAuthenticated) {
+                status.textContent = 'Entre no painel administrativo para carregar os indicadores.';
+                if (updated) updated.textContent = 'Aguardando sessão administrativa.';
+                return;
+            }
+            if (window.adminSummaryLoading) return;
+            window.adminSummaryLoading = true;
             status.textContent = 'Atualizando indicadores…';
             try {
                 const summary = await portalApi('?type=admin-summary');
@@ -2167,6 +2174,8 @@
                 status.textContent = '';
             } catch (error) {
                 status.textContent = error.message || 'Não foi possível carregar os indicadores. Tente novamente.';
+            } finally {
+                window.adminSummaryLoading = false;
             }
         };
 
@@ -3956,6 +3965,10 @@
                 if (!window.bookAdminTab) {
                     window.bookAdminTab = 'summary';
                     void window.showBookAdminTab('summary');
+                } else if (window.bookAdminTab === 'summary') {
+                    // A aba pode ter sido selecionada antes da sessão administrativa
+                    // estar disponível; atualize os dados sempre que o painel reabrir.
+                    void window.loadAdminSummary();
                 }
                 const resetRequestsPanel = document.getElementById('admin-password-reset-requests');
                 if (resetRequestsPanel) resetRequestsPanel.classList.toggle('hidden', !window.portalMasterAdmin);
