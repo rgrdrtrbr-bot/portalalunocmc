@@ -128,28 +128,26 @@
     <!-- HERO SECTION -->
     <section id="inicio" class="hero-pattern relative overflow-hidden pt-2 pb-16 sm:pt-4 sm:pb-24 border-b border-slate-200/80">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <a href="#calendario-cmc-2027" class="mb-6 flex flex-col gap-3 rounded-2xl border-2 border-cmcGold bg-white p-4 shadow-md transition hover:shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-6" aria-label="Ver aviso do Calendário Geral do CMC 2027 no Mural">
-                <div class="flex items-start gap-3">
-                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-cmcBlue"><i class="fa-solid fa-calendar-days text-xl" aria-hidden="true"></i></span>
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-cmcRed">Novo aviso oficial · 2027</span>
-                        <h2 class="mt-0.5 text-base font-extrabold text-slate-900 sm:text-lg">Calendário Geral do CMC já disponível</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">Consulte no Mural o documento anual e acesse o PDF publicado pelo CMC.</p>
-                    </div>
-                </div>
-                <span class="inline-flex items-center gap-2 pl-14 text-xs font-extrabold text-cmcBlue sm:pl-0">Ver aviso no Mural <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-            </a>
-            <a href="#informativo-depa-9-dgc-2026" class="mb-6 flex flex-col gap-3 rounded-2xl border-2 border-cmcBlue/25 bg-white p-4 shadow-md transition hover:shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-6" aria-label="Ver informativo DEPA do 9º Desafio Global do Conhecimento no Mural">
-                <div class="flex items-start gap-3">
-                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-cmcBlue"><i class="fa-solid fa-award text-xl" aria-hidden="true"></i></span>
-                    <div>
-                        <span class="text-[10px] font-extrabold uppercase tracking-widest text-cmcRed">Informativo institucional · DEPA</span>
-                        <h2 class="mt-0.5 text-base font-extrabold text-slate-900 sm:text-lg">9º Desafio Global do Conhecimento</h2>
-                        <p class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">Veja os destaques da edição de 2026 e a participação do CMC.</p>
-                    </div>
-                </div>
-                <span class="inline-flex items-center gap-2 pl-14 text-xs font-extrabold text-cmcBlue sm:pl-0">Ver informativo no Mural <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
-            </a>
+            <div class="mb-8 grid grid-cols-1 gap-3 md:grid-cols-2" aria-label="Avisos em destaque">
+                <a href="#calendario-cmc-2027" class="flex h-full min-h-24 items-center gap-3 rounded-xl border border-cmcGold bg-white p-3 shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cmcBlue" aria-label="Ver aviso do Calendário Geral do CMC 2027 no Mural">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-cmcBlue"><i class="fa-solid fa-calendar-days text-lg" aria-hidden="true"></i></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[9px] font-extrabold uppercase tracking-wider text-cmcRed">Novo aviso oficial · 2027</span>
+                        <span class="mt-1 block text-sm font-extrabold leading-snug text-slate-900">Calendário Geral do CMC disponível</span>
+                        <span class="mt-1 block text-[11px] leading-snug text-slate-600">Acesse o calendário escolar anual.</span>
+                    </span>
+                    <i class="fa-solid fa-arrow-right shrink-0 text-xs text-cmcBlue" aria-hidden="true"></i>
+                </a>
+                <a href="#informativo-depa-9-dgc-2026" class="flex h-full min-h-24 items-center gap-3 rounded-xl border border-cmcBlue/25 bg-white p-3 shadow-sm transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cmcBlue" aria-label="Ver informativo DEPA do 9º Desafio Global do Conhecimento no Mural">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-50 text-cmcBlue"><i class="fa-solid fa-award text-lg" aria-hidden="true"></i></span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block text-[9px] font-extrabold uppercase tracking-wider text-cmcRed">Informativo institucional · DEPA</span>
+                        <span class="mt-1 block text-sm font-extrabold leading-snug text-slate-900">9º Desafio Global do Conhecimento</span>
+                        <span class="mt-1 block text-[11px] leading-snug text-slate-600">Edição 2026 e participação do CMC.</span>
+                    </span>
+                    <i class="fa-solid fa-arrow-right shrink-0 text-xs text-cmcBlue" aria-hidden="true"></i>
+                </a>
+            </div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                 <!-- Texto Principal -->
                 <div class="lg:col-span-7 text-center lg:text-left space-y-6">
