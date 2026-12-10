@@ -310,12 +310,24 @@ function queryValue(req, key) {
 
 function sameOrigin(req) {
   const origin = req.headers.origin;
+  const referer = req.headers.referer;
   const host = req.headers.host;
-  if (!origin || !host) return false;
+  if (!host) return false;
+  const normalizedHost = String(host).toLowerCase();
+  const isLocalHost = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(normalizedHost);
+
+  // Browsers commonly omit Origin on same-origin GET requests. Use Referer
+  // when present, while still requiring an exact host match.
+  if (!origin && !referer) {
+    const fetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    return fetchSite === 'same-origin' && (forwardedProto === 'https' || (forwardedProto === 'http' && isLocalHost));
+  }
+
   try {
-    const parsed = new URL(origin);
-    if (parsed.host !== host) return false;
-    return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host));
+    const parsed = new URL(origin || referer);
+    if (parsed.host.toLowerCase() !== normalizedHost) return false;
+    return parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLocalHost);
   } catch {
     return false;
   }
