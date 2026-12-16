@@ -47,6 +47,20 @@
             background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
             background-size: 24px 24px;
         }
+        .portal-menu-panel { max-height: min(70vh, calc(100dvh - 7rem)); }
+        .portal-menu-panel[hidden] { display: none; }
+        .portal-menu-panel a {
+            display: block;
+            border-radius: 0.65rem;
+            padding: 0.55rem 0.75rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #334155;
+        }
+        .portal-menu-panel a:hover, .portal-menu-panel a:focus-visible {
+            background: #eff6ff;
+            color: #0F2C59;
+        }
         .uniform-thumbnail {
             width: 5.5rem;
             height: 5.5rem;
@@ -74,58 +88,42 @@
                     </a>
                 </div>
 
-                <!-- Desktop Navigation -->
-                <nav class="hidden md:flex items-center space-x-5 text-sm font-semibold text-slate-700">
-                    <a href="#inicio" class="hover:text-cmcBlue transition-colors">Início</a>
-                    <a href="#sobre" class="hover:text-cmcBlue transition-colors">A Parceria</a>
-                    <a href="#livros-2027" class="text-cmcRed hover:text-cmcBlue font-extrabold transition-colors flex items-center gap-1.5">
-                        <i class="fa-solid fa-book"></i>
-                        <span>Livros 2027</span>
-                    </a>
-                    <a href="/livros-da-lu/" class="text-cmcBlue hover:text-cmcRed font-extrabold transition-colors flex items-center gap-1.5">
-                        <i class="fa-solid fa-book-open text-cmcGold"></i>
-                        <span>Livros da Lú</span>
-                    </a>
-                    <a href="#fardamentos" class="text-cmcRed hover:text-cmcBlue font-extrabold transition-colors flex items-center gap-1.5">
-                        <i class="fa-solid fa-shirt"></i>
-                        <span>Fardamentos</span>
-                    </a>
-                    <a href="#servicos-guia" class="hover:text-cmcBlue transition-colors">Guia & Dicas</a>
-                    <a href="#series" class="hover:text-cmcBlue transition-colors">Séries & Cias</a>
-                    <a href="#mural" class="hover:text-cmcBlue transition-colors">Mural & QDT</a>
-                    <a href="#contato" class="hover:text-cmcBlue transition-colors">Contato</a>
+                <!-- Acessos principais em telas largas -->
+                <nav aria-label="Acessos principais" class="hidden lg:flex items-center gap-5 text-sm font-semibold text-slate-700">
+                    <a href="#livros-2027" class="text-cmcRed hover:text-cmcBlue font-extrabold">Livros 2027</a>
+                    <a href="/livros-da-lu/" class="text-cmcBlue hover:text-cmcRed font-extrabold">Livros da Lú</a>
+                    <a href="#fardamentos" class="text-cmcRed hover:text-cmcBlue font-extrabold">Fardamentos</a>
+                    <a href="#mural" class="hover:text-cmcBlue">Mural & Dicas</a>
                 </nav>
 
-                <!-- CTA Header & Mobile Button -->
-                <div class="flex items-center space-x-3">
-                    <a href="#contato" class="hidden sm:inline-flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl font-bold text-xs shadow-md shadow-emerald-600/20 transition-all">
-                        <i class="fa-brands fa-whatsapp text-base"></i>
-                        <span>WhatsApp Cias</span>
+                <!-- Menu e contatos permanecem juntos em todas as telas -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div id="portal-navigation" class="relative">
+                        <button id="portal-menu-btn" type="button" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="portal-menu-panel" class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-bold text-cmcBlue hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cmcBlue">
+                            <i class="fa-solid fa-bars text-lg" aria-hidden="true"></i>
+                            <span class="hidden sm:inline text-xs">Menu</span>
+                        </button>
+                        <nav id="portal-menu-panel" aria-label="Menu do portal" hidden class="portal-menu-panel absolute -right-14 sm:right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                            <p class="px-3 pb-1 pt-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Explorar</p>
+                            <a href="#inicio">Início</a>
+                            <a href="#sobre">A parceria</a>
+                            <p class="border-t border-slate-100 px-3 pb-1 pt-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Livros e fardamentos</p>
+                            <a href="#livros-2027">Livros didáticos e desapego 2027</a>
+                            <a href="/livros-da-lu/">Livros da Lú</a>
+                            <a href="#fardamentos">Fardamentos CMC</a>
+                            <p class="border-t border-slate-100 px-3 pb-1 pt-3 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Informações</p>
+                            <a href="#servicos-guia">Guia e dicas</a>
+                            <a href="#series">Séries e companhias</a>
+                            <a href="#mural">Mural e avisos</a>
+                            <a href="#depoimentos">Depoimentos</a>
+                            <a href="#contato">Contato</a>
+                        </nav>
+                    </div>
+                    <a href="#contato" aria-label="WhatsApp e contatos por companhias" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:px-4">
+                        <i class="fa-brands fa-whatsapp text-lg" aria-hidden="true"></i>
+                        <span class="hidden sm:inline">WhatsApp Cias</span>
                     </a>
-                    <button id="mobile-menu-btn" onclick="toggleMobileMenu()" class="md:hidden p-2.5 rounded-xl text-slate-700 hover:bg-slate-100 focus:outline-none">
-                        <i class="fa-solid fa-bars text-xl"></i>
-                    </button>
                 </div>
-            </div>
-        </div>
-
-        <!-- Mobile Menu Dropdown -->
-        <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-slate-200 px-6 py-4 space-y-3 shadow-xl">
-            <a href="#inicio" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Início</a>
-            <a href="#sobre" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">A Parceria</a>
-            <a href="#livros-2027" onclick="toggleMobileMenu()" class="block font-extrabold text-cmcRed hover:text-cmcBlue">Livros Didáticos & Desapego 2027</a>
-            <a href="/livros-da-lu/" onclick="toggleMobileMenu()" class="block font-extrabold text-cmcBlue hover:text-cmcRed">Livros da Lú · Coleções Lumina</a>
-            <a href="#fardamentos" onclick="toggleMobileMenu()" class="block font-extrabold text-cmcRed hover:text-cmcBlue">Fardamentos CMC</a>
-            <a href="#servicos-guia" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Guia & Dicas</a>
-            <a href="#series" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Séries & Companhias</a>
-            <a href="#mural" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Mural & QDT</a>
-            <a href="#depoimentos" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Depoimentos</a>
-            <a href="#contato" onclick="toggleMobileMenu()" class="block font-semibold text-slate-700 hover:text-cmcBlue">Contato</a>
-            <div class="pt-2">
-                <a href="#contato" onclick="toggleMobileMenu()" class="w-full bg-emerald-600 text-white text-center py-3 rounded-xl font-bold flex items-center justify-center space-x-2">
-                    <i class="fa-brands fa-whatsapp text-lg"></i>
-                    <span>Contatos por Companhias</span>
-                </a>
             </div>
         </div>
     </header>
@@ -2641,10 +2639,32 @@
 
     <!-- UI INTERACTION & 2027 BOOK CATALOG SCRIPT -->
     <script>
-        function toggleMobileMenu() {
-            const menu = document.getElementById('mobile-menu');
-            menu.classList.toggle('hidden');
-        }
+        (() => {
+            const navigation = document.getElementById('portal-navigation');
+            const button = document.getElementById('portal-menu-btn');
+            const panel = document.getElementById('portal-menu-panel');
+            function setMenuOpen(open) {
+                panel.hidden = !open;
+                button.setAttribute('aria-expanded', String(open));
+                button.setAttribute('aria-label', open ? 'Fechar menu de navegação' : 'Abrir menu de navegação');
+            }
+            button.addEventListener('click', () => setMenuOpen(panel.hidden));
+            panel.addEventListener('click', event => {
+                if (event.target.closest('a')) setMenuOpen(false);
+            });
+            document.addEventListener('click', event => {
+                if (!navigation.contains(event.target)) setMenuOpen(false);
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !panel.hidden) {
+                    setMenuOpen(false);
+                    button.focus();
+                }
+            });
+            navigation.addEventListener('focusout', event => {
+                if (event.relatedTarget && !navigation.contains(event.relatedTarget)) setMenuOpen(false);
+            });
+        })();
 
         function openMuralModal() {
             document.getElementById('mural-modal').classList.remove('hidden');
