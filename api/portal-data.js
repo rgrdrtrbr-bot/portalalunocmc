@@ -836,8 +836,8 @@ module.exports = async function handler(req, res) {
         const masterAdmin = isMasterAdmin(req);
         return send(res, 200, {
           isMasterAdmin: masterAdmin,
-          items: users.map(({ id, fullName, phone, email, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword }) => ({
-            id, fullName, phone, ...(masterAdmin ? { email: email || '' } : {}), status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
+          items: users.map(({ id, fullName, phone, email, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword, passwordResetAt }) => ({
+            id, fullName, phone, ...(masterAdmin ? { email: email || '', passwordResetAt: passwordResetAt || null } : {}), status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
           }))
         });
       }
