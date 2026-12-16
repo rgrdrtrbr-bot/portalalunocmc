@@ -82,11 +82,12 @@ if not raw then return 0 end
 local users = cjson.decode(raw)
 for i, user in ipairs(users) do
   if user.phone == ARGV[1] and user.status ~= 'disabled' then
+    user.lastPasswordResetRequestedAt = ARGV[2]
     if not user.passwordResetRequestedAt then
       user.passwordResetRequestedAt = ARGV[2]
-      users[i] = user
-      redis.call('SET', KEYS[1], cjson.encode(users))
     end
+    users[i] = user
+    redis.call('SET', KEYS[1], cjson.encode(users))
     return 1
   end
 end
@@ -100,13 +101,14 @@ local users = cjson.decode(raw)
 local email = ARGV[4] or ''
 for _, user in ipairs(users) do
   if user.phone == ARGV[3] and tostring(user.id) ~= ARGV[1] then return -2 end
-  if email ~= '' and email ~= '__KEEP__' and user.email == email and tostring(user.id) ~= ARGV[1] then return -3 end
+  if email ~= '' and email ~= '__KEEP__' and string.lower(tostring(user.email or '')) == string.lower(email) and tostring(user.id) ~= ARGV[1] then return -3 end
 end
 for i, user in ipairs(users) do
   if tostring(user.id) == ARGV[1] then
     user.fullName = ARGV[2]
     user.phone = ARGV[3]
     if email ~= '__KEEP__' then user.email = email ~= '' and email or nil end
+    user.updatedAt = ARGV[5]
     users[i] = user
     redis.call('SET', KEYS[1], cjson.encode(users))
     return 1
@@ -138,6 +140,7 @@ local users = cjson.decode(raw)
 for i, user in ipairs(users) do
   if tostring(user.id) == ARGV[1] then
     if user.status == 'disabled' then return -1 end
+    if user.passwordResetRequestedAt then user.lastPasswordResetRequestedAt = user.passwordResetRequestedAt end
     user.passwordSalt = ARGV[2]
     user.passwordHash = ARGV[3]
     user.mustChangePassword = true
@@ -446,7 +449,7 @@ async function findCurrentUser(req) {
   const user = users.find((item) => item.id === session.id);
   return user && user.status !== 'disabled'
     && (Number(user.authVersion) || 0) === session.authVersion
-    ? { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true }
+    ? { id: user.id, fullName: user.fullName, phone: user.phone, email: user.email || '', createdAt: user.createdAt || null, updatedAt: user.updatedAt || null, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true }
     : null;
 }
 
@@ -600,7 +603,7 @@ async function handleUserLogin(req, res, body) {
   if (!user || user.status === 'disabled' || !verifyPassword(password, user.passwordSalt, user.passwordHash)) return send(res, 401, { error: 'E-mail, telefone ou senha inválidos.' });
   const authVersion = Number(user.authVersion) || 0;
   res.setHeader('Set-Cookie', createUserCookie(user.id, authVersion));
-  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true } });
+  return send(res, 200, { ok: true, user: { id: user.id, fullName: user.fullName, phone: user.phone, email: user.email || '', createdAt: user.createdAt || null, updatedAt: user.updatedAt || null, role: user.role === 'admin' ? 'admin' : 'basic', mustChangePassword: user.mustChangePassword === true } });
 }
 
 async function handleUserPasswordChange(req, res, body) {
@@ -683,11 +686,33 @@ async function handleAdminUserUpdate(req, res, body) {
   if (hasEmail && !isMasterAdmin(req)) return send(res, 403, { error: 'Somente o administrador master pode alterar o e-mail da conta.' });
   const email = hasEmail ? normalizeEmail(body?.email) : '__KEEP__';
   if (!id || fullName.length < 3 || !phone || email === null) return send(res, 400, { error: 'Confira nome, telefone e e-mail.' });
-  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, id, fullName, phone, email]));
+  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, id, fullName, phone, email, new Date().toISOString()]));
   if (result === -2) return send(res, 409, { error: 'Esse telefone já pertence a outra conta.' });
   if (result === -3) return send(res, 409, { error: 'Esse e-mail já está associado a outra conta.' });
   if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
   return send(res, 200, { ok: true });
+}
+
+async function handleUserProfileUpdate(req, res, body) {
+  if (!writesAllowed()) return send(res, 503, { error: 'A atualização de dados está desativada neste ambiente de prévia.' });
+  if (!USER_ACCOUNTS_ENABLED) return send(res, 503, { error: 'O acesso por conta ainda está desativado.' });
+  if (!sameOrigin(req)) return send(res, 403, { error: 'Origem inválida.' });
+  if (!(await rateLimit(req, 'user-profile-update', 10, 60 * 60))) return send(res, 429, { error: 'Muitas atualizações. Tente novamente mais tarde.' });
+  const session = currentUserSession(req);
+  if (!session) return send(res, 401, { error: 'Sua sessão expirou. Entre novamente.' });
+  const fullName = cleanText(body?.fullName, 100);
+  const phone = normalizePhone(body?.phone);
+  const email = normalizeEmail(body?.email);
+  if (fullName.length < 3 || !phone || !email) return send(res, 400, { error: 'Informe nome completo, telefone com DDD e um e-mail válido.' });
+  const users = await readList(USERS_KEY);
+  const user = users.find((item) => item.id === session.id && item.status !== 'disabled');
+  if (!user || (Number(user.authVersion) || 0) !== session.authVersion) return send(res, 401, { error: 'Sua sessão expirou. Entre novamente.' });
+  const updatedAt = new Date().toISOString();
+  const result = Number(await redisCommand(['EVAL', UPDATE_USER_PROFILE, '1', USERS_KEY, user.id, fullName, phone, email, updatedAt]));
+  if (result === -2) return send(res, 409, { error: 'Esse telefone já pertence a outra conta.' });
+  if (result === -3) return send(res, 409, { error: 'Esse e-mail já está associado a outra conta.' });
+  if (result !== 1) return send(res, 404, { error: 'Conta não encontrada.' });
+  return send(res, 200, { ok: true, user: { id: user.id, fullName, phone, email, createdAt: user.createdAt || null, updatedAt, role: user.role === 'admin' ? 'admin' : 'basic' } });
 }
 
 async function handleAdminUserPasswordReset(req, res, body) {
@@ -836,8 +861,8 @@ module.exports = async function handler(req, res) {
         const masterAdmin = isMasterAdmin(req);
         return send(res, 200, {
           isMasterAdmin: masterAdmin,
-          items: users.map(({ id, fullName, phone, email, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword, passwordResetAt }) => ({
-            id, fullName, phone, ...(masterAdmin ? { email: email || '', passwordResetAt: passwordResetAt || null } : {}), status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
+          items: users.map(({ id, fullName, phone, email, status, role, createdAt, updatedAt, createdByAdmin, mustChangePassword, passwordResetAt, passwordResetRequestedAt, lastPasswordResetRequestedAt }) => ({
+            id, fullName, phone, ...(masterAdmin ? { email: email || '', passwordResetAt: passwordResetAt || null, passwordResetRequestedAt: passwordResetRequestedAt || null, lastPasswordResetRequestedAt: lastPasswordResetRequestedAt || passwordResetRequestedAt || null } : {}), status: status === 'disabled' ? 'disabled' : 'active', role: role === 'admin' ? 'admin' : 'basic', createdAt, updatedAt, createdByAdmin: createdByAdmin === true, mustChangePassword: mustChangePassword === true
           }))
         });
       }
@@ -880,7 +905,7 @@ module.exports = async function handler(req, res) {
         const users = await readList(USERS_KEY);
         const items = users
           .filter((user) => user.status !== 'disabled' && Boolean(user.passwordResetRequestedAt))
-          .map(({ id, fullName, phone, passwordResetRequestedAt }) => ({ id, fullName, phone, requestedAt: passwordResetRequestedAt }));
+          .map(({ id, fullName, phone, email, passwordResetRequestedAt }) => ({ id, fullName, phone, email: email || '', requestedAt: passwordResetRequestedAt }));
         return send(res, 200, { items });
       }
       if (type === 'mural') return send(res, 200, { items: await readList(MURAL_KEY) });
@@ -905,6 +930,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && body.action === 'user-register') return await handleUserRegister(req, res, body);
     if (req.method === 'POST' && body.action === 'user-login') return await handleUserLogin(req, res, body);
     if (req.method === 'POST' && body.action === 'user-password-change') return await handleUserPasswordChange(req, res, body);
+    if (req.method === 'POST' && body.action === 'user-profile-update') return await handleUserProfileUpdate(req, res, body);
     if (req.method === 'POST' && body.action === 'user-password-reset-request') return await handleUserPasswordResetRequest(req, res, body);
     if (req.method === 'POST' && body.action === 'admin-user-password-reset') return await handleAdminUserPasswordReset(req, res, body);
     if (req.method === 'POST' && body.action === 'user-logout') {

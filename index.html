@@ -1091,6 +1091,30 @@
         </div>
     </div>
 
+    <div id="user-profile-review-modal" class="fixed inset-0 z-[65] bg-slate-900/70 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+        <div role="dialog" aria-modal="true" aria-labelledby="user-profile-review-title" class="my-6 w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
+            <span class="inline-flex rounded-md bg-blue-50 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-cmcBlue">Dados da sua conta</span>
+            <h3 id="user-profile-review-title" class="mt-3 text-2xl font-extrabold text-slate-900">Confira seus dados</h3>
+            <p class="mb-5 mt-2 text-sm text-slate-600">Ao entrar no portal, pedimos que confira seu nome completo, e-mail e telefone com DDD. O e-mail é privado e pode ser usado para entrar; o telefone pode aparecer nos anúncios que você publicar.</p>
+            <form onsubmit="submitPortalProfileReview(event)" class="space-y-3">
+                <label class="block text-xs font-bold text-slate-700">Nome completo
+                    <input id="user-profile-fullname" type="text" autocomplete="name" required minlength="3" maxlength="100" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm">
+                </label>
+                <label class="block text-xs font-bold text-slate-700">E-mail
+                    <input id="user-profile-email" type="email" autocomplete="email" required maxlength="254" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm" placeholder="voce@exemplo.com">
+                </label>
+                <label class="block text-xs font-bold text-slate-700">Telefone com DDD
+                    <input id="user-profile-phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm" placeholder="(41) 99999-8888">
+                </label>
+                <p id="user-profile-review-status" class="hidden text-sm" role="status" aria-live="polite"></p>
+                <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row">
+                    <button type="button" onclick="skipPortalProfileReview()" class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700">Revisar depois</button>
+                    <button id="user-profile-review-submit" type="submit" class="flex-1 rounded-xl bg-cmcBlue px-4 py-3 text-sm font-bold text-white">Salvar e continuar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL: MEUS ANÚNCIOS -->
     <div id="my-offers-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 relative my-8">
@@ -1622,8 +1646,12 @@
             window.portalCurrentUser = offersResult.currentUser || null;
             window.portalAccountsEnabled = offersResult.accountsEnabled === true;
             if (window.portalCurrentUser?.mustChangePassword) window.showPortalPasswordChangeModal();
+            if (!window.portalCurrentUser) window.portalProfileReviewPromptedFor = '';
             localStorage.setItem('cmc_book_offers_2027', JSON.stringify(window.bookOffersData));
             window.updatePortalAccountUI();
+            if (window.portalCurrentUser && !window.portalCurrentUser.mustChangePassword) {
+                window.showPortalProfileReviewModal(window.portalCurrentUser);
+            }
             const muralItems = Array.isArray(muralResult.items) && muralResult.items.length
                 ? muralResult.items
                 : window.getDefaultMuralSeed();
@@ -1692,6 +1720,52 @@
 
         window.closeUserAuthModal = function() {
             document.getElementById('user-auth-modal').classList.add('hidden');
+        };
+
+        window.showPortalProfileReviewModal = function(user) {
+            if (!user?.id || user.mustChangePassword || window.portalProfileReviewPromptedFor === user.id) return;
+            window.portalProfileReviewPromptedFor = user.id;
+            document.getElementById('user-profile-fullname').value = user.fullName || '';
+            document.getElementById('user-profile-email').value = user.email || '';
+            document.getElementById('user-profile-phone').value = user.phone || '';
+            document.getElementById('user-profile-review-status').classList.add('hidden');
+            document.getElementById('user-profile-review-modal').classList.remove('hidden');
+            document.getElementById('user-profile-fullname').focus();
+        };
+
+        window.skipPortalProfileReview = function() {
+            document.getElementById('user-profile-review-modal').classList.add('hidden');
+        };
+
+        window.submitPortalProfileReview = async function(event) {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const status = document.getElementById('user-profile-review-status');
+            const submit = document.getElementById('user-profile-review-submit');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+            submit.disabled = true;
+            status.className = 'text-sm text-slate-600';
+            status.textContent = 'Salvando seus dados…';
+            try {
+                const result = await portalApi('', { method: 'POST', body: JSON.stringify({
+                    action: 'user-profile-update',
+                    fullName: document.getElementById('user-profile-fullname').value.trim(),
+                    email: document.getElementById('user-profile-email').value.trim(),
+                    phone: document.getElementById('user-profile-phone').value.trim()
+                }) });
+                window.portalCurrentUser = result.user;
+                window.updatePortalAccountUI();
+                window.skipPortalProfileReview();
+                window.showToast('Seus dados foram atualizados.');
+            } catch (error) {
+                status.className = 'text-sm text-rose-700';
+                status.textContent = error.message || 'Não foi possível atualizar seus dados.';
+            } finally {
+                submit.disabled = false;
+            }
         };
 
         window.setPortalUserAuthMode = function(mode) {
@@ -1873,6 +1947,7 @@
         window.logoutPortalUser = async function() {
             try {
                 await portalApi('', { method: 'POST', body: JSON.stringify({ action: 'user-logout' }) });
+                window.portalProfileReviewPromptedFor = '';
                 window.portalCurrentUser = null;
                 window.updatePortalAccountUI();
                 await window.refreshPublicOffers();
@@ -2323,7 +2398,7 @@
                 list.innerHTML = requests.map(item => {
                     const requested = item.requestedAt ? new Date(item.requestedAt).toLocaleString('pt-BR') : 'horário indisponível';
                     return `<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-white p-3">
-                        <div><p class="text-xs font-bold text-slate-900">${escapeHtml(item.fullName)}</p><p class="text-xs text-slate-600">Telefone: ${escapeHtml(item.phone)} · pedido em ${escapeHtml(requested)}</p></div>
+                        <div><p class="text-xs font-bold text-slate-900">${escapeHtml(item.fullName)}</p><p class="text-xs text-slate-600">Telefone: ${escapeHtml(item.phone)} · ${item.email ? `E-mail: ${escapeHtml(item.email)} · ` : ''}solicitado em ${escapeHtml(requested)}</p></div>
                         <button type="button" data-reset-request-user="${escapeHtml(item.id)}" data-reset-request-name="${escapeHtml(item.fullName)}" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Resetar senha</button>
                     </article>`;
                 }).join('');
@@ -2354,11 +2429,15 @@
                     const created = user.createdAt ? new Date(user.createdAt).toLocaleDateString('pt-BR') : '—';
                     const passwordResetAt = user.passwordResetAt ? new Date(user.passwordResetAt) : null;
                     const resetAtLabel = passwordResetAt && !Number.isNaN(passwordResetAt.getTime()) ? passwordResetAt.toLocaleString('pt-BR') : '';
+                    const resetRequestedAt = user.passwordResetRequestedAt ? new Date(user.passwordResetRequestedAt) : null;
+                    const resetRequestedLabel = resetRequestedAt && !Number.isNaN(resetRequestedAt.getTime()) ? resetRequestedAt.toLocaleString('pt-BR') : '';
+                    const lastResetRequestedAt = user.lastPasswordResetRequestedAt ? new Date(user.lastPasswordResetRequestedAt) : null;
+                    const lastResetRequestedLabel = lastResetRequestedAt && !Number.isNaN(lastResetRequestedAt.getTime()) ? lastResetRequestedAt.toLocaleString('pt-BR') : '';
                     return `<article data-admin-user-card data-admin-user-email="${escapeHtml(String(user.email || '').toLowerCase())}" class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
                         <div class="flex flex-col gap-2 border-b border-slate-100 pb-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-sm font-extrabold text-slate-900">${escapeHtml(user.fullName)}</p>
-                                <span class="text-[11px] text-slate-500">Criada em ${escapeHtml(created)}</span>
+                                <span class="text-[11px] text-slate-500">Conta desde ${escapeHtml(created)}</span>
                             </div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide ${disabled ? 'bg-slate-100 text-slate-600' : 'bg-emerald-50 text-emerald-800'}">${escapeHtml(disabled ? 'Desativada' : 'Ativa')}</span>
@@ -2367,7 +2446,8 @@
                             </div>
                         </div>
                         ${user.mustChangePassword ? '<p class="rounded-lg bg-amber-50 px-3 py-2 text-[11px] font-bold text-amber-900">Aguardando troca da senha temporária</p>' : ''}
-                        ${window.portalMasterAdmin && resetAtLabel ? `<p class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-700"><span class="font-semibold">Última redefinição de senha:</span> ${escapeHtml(resetAtLabel)}</p>` : ''}
+                        ${window.portalMasterAdmin && resetRequestedLabel ? `<p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-950"><span class="font-semibold">Pedido de reset ${user.passwordResetRequestedAt ? 'pendente' : 'registrado'} em:</span> ${escapeHtml(resetRequestedLabel)}</p>` : window.portalMasterAdmin && lastResetRequestedLabel ? `<p class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-700"><span class="font-semibold">Último pedido de reset:</span> ${escapeHtml(lastResetRequestedLabel)}</p>` : ''}
+                        ${window.portalMasterAdmin && resetAtLabel ? `<p class="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-700"><span class="font-semibold">Senha redefinida em:</span> ${escapeHtml(resetAtLabel)}</p>` : ''}
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             <label class="text-[11px] font-semibold text-slate-600">Nome
                                 <input data-admin-user-name="${escapeHtml(user.id)}" value="${escapeHtml(user.fullName)}" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -2485,6 +2565,7 @@
                 panel.classList.remove('hidden');
                 input.focus();
                 input.select();
+                await window.loadAdminUsers();
                 await window.loadAdminPasswordResetRequests();
                 window.showToast('Senha temporária criada. Copie e entregue por canal privado.');
             } catch (error) {
